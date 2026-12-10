@@ -187,6 +187,7 @@ describe('TournamentApplicationsPageComponent', () => {
                 'settings',
                 'policy',
                 'registration',
+                'setSubmissionControl',
                 'list',
                 'members',
                 'transfers',
@@ -590,6 +591,131 @@ describe('TournamentApplicationsPageComponent', () => {
         expect(component.isEditing()).toBeFalse();
         expect(component.editBlockedReason()).toContain('4-го тура');
     }));
+    it('does not reapply expired timers after manual reopening and shows the manual permission', async () => {
+        setApplication('approved', 21);
+        server.policy = {
+            ...server.policy,
+            allowAmendments: false,
+            deadline: '2020-01-01T00:00:00Z',
+        };
+        server.tournament.applicationSubmissionControl = {
+            enabled: true,
+            updatedAt: '2026-12-10T10:00:00Z',
+            updatedByUserId: 1,
+        };
+        server.editing = {
+            ...server.editing,
+            locksAt: '2020-01-01T00:00:00Z',
+            locked: false,
+            canEdit: true,
+            reason: null,
+        };
+        await component.refreshApplication();
+        await component.beginAmendment();
+        await settle();
+        expect(component.isEditing()).toBeTrue();
+        expect(component.cutoffReached()).toBeFalse();
+        expect(component.deadlineReached()).toBeFalse();
+        expect(fixture.nativeElement.textContent).toContain(
+            'Разрешены до отключения администратором',
+        );
+    });
+    it('shows manual closure without the obsolete round-4 warning and still allows review', async () => {
+        setApplication('submitted', 21);
+        server.tournament.applicationSubmissionControl = {
+            enabled: false,
+            updatedAt: '2026-12-10T10:00:00Z',
+            updatedByUserId: 1,
+        };
+        server.editing = {
+            ...server.editing,
+            locked: true,
+            canEdit: false,
+            reason: 'Отправка заявок отключена администратором турнира',
+        };
+        await component.refreshApplication();
+        await settle();
+        expect(component.isEditing()).toBeFalse();
+        expect(component.editBlockedReason()).toContain(
+            'отключена администратором',
+        );
+        expect(component.editBlockedReason()).not.toContain('4-го тура');
+        expect(component.approvalBlocked()).toBeFalse();
+    });
+    it('saves a versioned manual decision in a launched tournament and displays confirmation', async () => {
+        enableTransferReview();
+        server.tournament.lifecycleStatus = 'in_progress';
+        api.settings.and.callFake(() =>
+            of({
+                tournament: { ...server.tournament },
+                policy: { ...server.policy },
+                communityId: 1,
+                canReview: true,
+                canManageMembers: false,
+                canControlSubmissions: true,
+            }),
+        );
+        api.setSubmissionControl.and.callFake((_id, enabled) => {
+            const control = {
+                enabled,
+                updatedAt: '2026-12-10T11:00:00Z',
+                updatedByUserId: 1,
+            };
+            server.tournament.applicationSubmissionControl = control;
+            return of(control);
+        });
+        await component.selectMode('management');
+        spyOn(window, 'confirm').and.returnValue(true);
+        await component.setSubmissionEnabled(true);
+        await settle();
+        expect(api.setSubmissionControl).toHaveBeenCalledOnceWith(
+            5,
+            true,
+            null,
+        );
+        expect(component.notice()).toContain('разрешена до ручного отключения');
+        expect(fixture.nativeElement.textContent).toContain(
+            'Разрешена администратором',
+        );
+    });
+    it('does not show control buttons to a reviewer without administration permission', async () => {
+        enableTransferReview();
+        await component.selectMode('management');
+        await settle();
+        expect(
+            fixture.nativeElement.querySelector('.submission-control .actions'),
+        ).toBeNull();
+        await component.setSubmissionEnabled(true);
+        expect(api.setSubmissionControl).not.toHaveBeenCalled();
+    });
+    it('does not optimistically change permission if saving fails', async () => {
+        enableTransferReview();
+        api.settings.and.returnValue(
+            of({
+                tournament: { ...server.tournament },
+                policy: { ...server.policy },
+                communityId: 1,
+                canReview: true,
+                canManageMembers: false,
+                canControlSubmissions: true,
+            }),
+        );
+        await component.selectMode('management');
+        spyOn(window, 'confirm').and.returnValue(true);
+        api.setSubmissionControl.and.returnValue(
+            throwError(() => ({
+                error: {
+                    message: 'Разрешение уже изменено другим администратором',
+                },
+            })),
+        );
+        await component.setSubmissionEnabled(true);
+        expect(
+            component.settings()?.tournament.applicationSubmissionControl,
+        ).toBeUndefined();
+        expect(component.notice()).toBe('');
+        expect(component.error()).toContain('другим администратором');
+    });
     it('expires the initial deadline in an already open form', fakeAsync(() => {
         server.policy = { ...server.policy, deadline: '2026-11-01T15:00:00Z' };
         server.editing.serverNow = '2026-11-01T14:59:59Z';

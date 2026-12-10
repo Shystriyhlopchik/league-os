@@ -38,6 +38,7 @@ import {
   TournamentRosterPlayerEntity,
 } from './entities/registration.entity';
 import {
+  ApplicationSubmissionControlDto,
   RegistrationPolicyDto,
   ReviewApplicationDto,
   SaveApplicationDto,
@@ -171,6 +172,45 @@ export class TournamentApplicationsService {
         deadline: dto.deadline ?? null,
       };
       return manager.save(tournament);
+    });
+  }
+
+  async setSubmissionControl(
+    id: number,
+    dto: ApplicationSubmissionControlDto,
+    actor: CommunityActor,
+  ) {
+    return this.dataSource.transaction(async (manager) => {
+      const tournament = await this.lock(manager, id);
+      await this.access.assertAccess(id, actor, TournamentAccessAction.PUBLISH);
+      if (
+        !tournament.registrationRequired ||
+        tournament.lifecycleStatus === TournamentLifecycleStatus.COMPLETED
+      )
+        throw new ConflictException(
+          'Управление отправкой заявок для этого турнира недоступно',
+        );
+      if (tournament.registrationStatus === 'not_open')
+        throw new ConflictException(
+          'Сначала откройте первоначальный приём заявок в конструкторе турнира',
+        );
+      const previous = tournament.applicationSubmissionControl;
+      if ((previous?.updatedAt ?? null) !== dto.expectedUpdatedAt)
+        throw new ConflictException(
+          'Разрешение уже изменено другим администратором. Обновите страницу',
+        );
+      // Monotonic token also protects consecutive toggles within the same millisecond.
+      const updatedAt = new Date(
+        Math.max(Date.now(), previous ? Date.parse(previous.updatedAt) + 1 : 0),
+      ).toISOString();
+      tournament.applicationSubmissionControl = {
+        enabled: dto.enabled,
+        updatedAt,
+        updatedByUserId: actor.id,
+      };
+      // Do not erase the automatic lock, change initial deadlines or alter accepted rosters.
+      await manager.save(tournament);
+      return tournament.applicationSubmissionControl;
     });
   }
 
@@ -340,6 +380,13 @@ export class TournamentApplicationsService {
     const tournament = await this.tournament(id);
     await this.access.assertAccess(id, actor, TournamentAccessAction.READ);
     let canManageMembers = false;
+    let canControlSubmissions = false;
+    try {
+      await this.access.assertAccess(id, actor, TournamentAccessAction.PUBLISH);
+      canControlSubmissions = true;
+    } catch (error) {
+      if (!(error instanceof ForbiddenException)) throw error;
+    }
     try {
       await this.access.assertAccess(
         id,
@@ -356,6 +403,7 @@ export class TournamentApplicationsService {
       communityId: this.communityId(tournament),
       canReview: await this.canReview(id, actor),
       canManageMembers,
+      canControlSubmissions,
     };
   }
 
@@ -389,6 +437,12 @@ export class TournamentApplicationsService {
 
   async editWindow(t: TournamentEntity, manager = this.dataSource.manager) {
     if (!t.registrationRequired) return applicationEditWindow([]);
+    if (t.applicationSubmissionControl)
+      return applicationEditWindow(
+        [],
+        new Date(),
+        t.applicationSubmissionControl,
+      );
     const matches = await manager.find(MatchEntity, {
       where: {
         tournamentId: t.id,
@@ -404,12 +458,20 @@ export class TournamentApplicationsService {
       },
     });
     const window = applicationEditWindow(matches);
-    if (t.applicationsLockedAt) return { ...window, locked: true, locksAt: t.applicationsLockedAt.toISOString() };
+    if (t.applicationsLockedAt)
+      return {
+        ...window,
+        locked: true,
+        locksAt: t.applicationsLockedAt.toISOString(),
+      };
     if (window.locked) {
       const lockedAt = window.locksAt ? new Date(window.locksAt) : new Date();
-      await manager.createQueryBuilder().update(TournamentEntity)
+      await manager
+        .createQueryBuilder()
+        .update(TournamentEntity)
         .set({ applicationsLockedAt: lockedAt })
-        .where('id = :id AND applications_locked_at IS NULL', { id: t.id }).execute();
+        .where('id = :id AND applications_locked_at IS NULL', { id: t.id })
+        .execute();
     }
     return window;
   }
@@ -424,16 +486,27 @@ export class TournamentApplicationsService {
       t.lifecycleStatus === TournamentLifecycleStatus.COMPLETED
     )
       return 'Приём заявок недоступен';
-    if (window.locked) return APPLICATIONS_LOCKED_MESSAGE;
+    const manual = t.applicationSubmissionControl;
+    if (manual?.enabled === false)
+      return 'Отправка заявок отключена администратором турнира';
+    if (!manual && window.locked) return APPLICATIONS_LOCKED_MESSAGE;
+    if (
+      manual?.enabled &&
+      !app?.approvedRevisionId &&
+      t.lifecycleStatus !== TournamentLifecycleStatus.DRAFT
+    )
+      return 'После запуска турнира доступны только дозаявки уже допущенных команд';
     const policy = this.policy(t);
     if (app?.approvedRevisionId) {
-      if (!policy.allowAmendments)
+      if (!manual?.enabled && !policy.allowAmendments)
         return 'Изменения утверждённой заявки запрещены регламентом';
-    } else if (t.registrationStatus !== 'open') return 'Регистрация закрыта';
+    } else if (!manual?.enabled && t.registrationStatus !== 'open')
+      return 'Регистрация закрыта';
     if (t.registrationStatus === 'not_open')
       return 'Регистрация ещё не открыта';
     if (
       !app?.approvedRevisionId &&
+      !manual?.enabled &&
       policy.deadline &&
       new Date(policy.deadline).getTime() <=
         new Date(window.serverNow).getTime()
@@ -576,6 +649,7 @@ export class TournamentApplicationsService {
     if (
       app.approvedRevisionId &&
       revision.id !== app.approvedRevisionId &&
+      !t.applicationSubmissionControl &&
       !policy.allowAmendments
     )
       throw new ConflictException(
@@ -693,7 +767,11 @@ export class TournamentApplicationsService {
           throw new BadRequestException('Укажите, что нужно исправить');
         app.status = 'changes_requested';
       } else {
-        if ((await this.editWindow(t, manager)).locked)
+        // Closing submissions must not strand applications already sent for review.
+        if (
+          !t.applicationSubmissionControl &&
+          (await this.editWindow(t, manager)).locked
+        )
           throw new ConflictException(APPLICATIONS_LOCKED_MESSAGE);
         const revision = await manager.findOneByOrFail(
           ApplicationRevisionEntity,

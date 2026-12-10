@@ -14,6 +14,12 @@ describe('Application editing cutoff', () => {
     matchDatetime: date,
   });
   const kickoff = new Date('2026-11-01T18:00:00+03:00');
+  it('gives a manual decision priority over calendar locks without making a date-based lock', () => {
+    const control = { enabled: true, updatedAt: kickoff.toISOString(), updatedByUserId: 7 };
+    expect(applicationEditWindow([match(4, MatchStatus.FINISHED)], kickoff, control)).toMatchObject({ locked: false, locksAt: null });
+    expect(applicationEditWindow([], kickoff, { ...control, enabled: false })).toMatchObject({ locked: true, locksAt: null });
+    expect(applicationEditWindow([match(4, MatchStatus.FINISHED)], kickoff).locked).toBe(true);
+  });
   it('allows editing before kickoff and locks exactly at the first fourth-round kickoff in Moscow time', () => {
     const before = applicationEditWindow(
       [match()],

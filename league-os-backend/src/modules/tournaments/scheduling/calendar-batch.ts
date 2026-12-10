@@ -395,8 +395,12 @@ export async function editCalendarBatch(
     }
     issues.push(...calendarConflicts(final, external, changedIds, movedIds));
     const now = new Date();
-    const beforeWindow = applicationEditWindow(matches, now),
-      afterWindow = applicationEditWindow(final, now);
+    const beforeWindow = applicationEditWindow(
+        matches, now, tournament.applicationSubmissionControl,
+      ),
+      afterWindow = applicationEditWindow(
+        final, now, tournament.applicationSubmissionControl,
+      );
     const warnings: string[] = [];
     if (
       tournament.registrationRequired &&
@@ -420,6 +424,7 @@ export async function editCalendarBatch(
         lifecycleStatus: tournament.lifecycleStatus,
         rules: tournament.activeRuleVersionId,
         locked: tournament.applicationsLockedAt,
+        submissionControl: tournament.applicationSubmissionControl,
       },
       matches: matches.map((m) => ({
         id: m.id,
@@ -465,6 +470,7 @@ export async function editCalendarBatch(
     if (
       tournament.registrationRequired &&
       !tournament.applicationsLockedAt &&
+      !tournament.applicationSubmissionControl &&
       (beforeWindow.locked || afterWindow.locked)
     ) {
       tournament.applicationsLockedAt = new Date(

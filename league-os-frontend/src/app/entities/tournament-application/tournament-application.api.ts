@@ -61,6 +61,7 @@ export interface ApplicationDetail {
         registrationStatus: string;
         lifecycleStatus: string;
         registrationOpenedAt: string | null;
+        applicationSubmissionControl?: ApplicationSubmissionControl | null;
     };
     policy: RegistrationPolicy;
     application: TournamentApplication | null;
@@ -87,6 +88,12 @@ export interface TournamentRegistrationSettings {
     communityId: number;
     canReview: boolean;
     canManageMembers: boolean;
+    canControlSubmissions?: boolean;
+}
+export interface ApplicationSubmissionControl {
+    enabled: boolean;
+    updatedAt: string;
+    updatedByUserId: number;
 }
 export interface SquadPlayer {
     id: number;
@@ -281,6 +288,9 @@ export class TournamentApplicationApi {
         const { version: _, ...body } = policy;
         body.deadline = body.deadline?.trim() || null;
         return this.http.put(`${this.base}/tournaments/${id}/policy`, body);
+    }
+    setSubmissionControl(id: number, enabled: boolean, expectedUpdatedAt: string | null) {
+        return this.http.put<ApplicationSubmissionControl>(`${this.base}/tournaments/${id}/submission-control`, { enabled, expectedUpdatedAt });
     }
     registration(id: number, action: 'open' | 'close') {
         return this.http.post(`${this.base}/tournaments/${id}/${action}`, {});

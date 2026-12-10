@@ -20,12 +20,21 @@ import { TournamentMemberEntity } from '../../tournament-members/entities/tourna
 import { TournamentLifecycleStatus } from '../enums/tournament-lifecycle-status.enum';
 import type { RegistrationPolicy } from '../../registrations/entities/registration.entity';
 
+export interface ApplicationSubmissionControl {
+  enabled: boolean;
+  updatedAt: string;
+  updatedByUserId: number;
+}
+
 @Entity('tournaments')
 @Index('IDX_tournaments_owner_user', ['ownerUserId'])
 @Index('IDX_tournaments_active_rule_version', ['activeRuleVersionId'])
 export class TournamentEntity extends BaseEntity {
   @Column({ name: 'applications_locked_at', type: 'timestamptz', nullable: true })
   applicationsLockedAt: Date | null;
+
+  @Column({ name: 'application_submission_control', type: 'jsonb', nullable: true })
+  applicationSubmissionControl: ApplicationSubmissionControl | null;
 
   @Column({ name: 'registration_required', default: false })
   registrationRequired: boolean;

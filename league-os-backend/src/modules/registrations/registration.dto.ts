@@ -13,7 +13,16 @@ import {
   MaxLength,
   Min,
   ValidateNested,
+  ValidateIf,
 } from 'class-validator';
+
+export class ApplicationSubmissionControlDto {
+  @IsBoolean() enabled: boolean;
+  // Required, but null is the version of a tournament not yet manually controlled.
+  @ValidateIf((_object, value) => value !== null)
+  @IsISO8601()
+  expectedUpdatedAt: string | null;
+}
 
 export class RegistrationPolicyDto {
   @IsInt() @Min(1) @Max(12) maxPlayers: number;

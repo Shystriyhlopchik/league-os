@@ -1,0 +1,32 @@
+Generation mode: built-in image_gen, compositing.
+Photo: C:/Users/Dimitriy/Desktop/рис 1.jpg
+Style reference: C:/Users/Dimitriy/Desktop/29f3ad4c-444c-4418-bde4-7051e347539e.png
+Logo reference: docs/design-assets/video-outro/league-outro-1920x1080.png
+
+Use case: compositing.
+Create a revised final 16:9 cover for the Russian amateur-football vlog «Дворовая лига». The user rejected the previous cold split poster and specifically wants the warm human documentary feeling and energetic typography of their supplied reference. This is the first pilot episode about player interviews and contenders to advance from Group Б.
+
+INPUT ROLES:
+Image 1, рис 1.jpg: authoritative original photograph. Use this actual indoor futsal photo as the photographic base. Preserve the players' identities, faces, uniforms, relative placement, the goalkeeper's expressive leaning save and extended arm, warm sunlight through huge gym windows, long shadows and parquet floor. The goalkeeper on the right is the visual hero. Do not add people, microphones, new faces, new team logos, substitute clothing, trophies or change the action. Use crop, photographic tonal grading and graphic compositing, not redrawn synthetic sports figures.
+Image 2, 29f3ad4c-444c-4418-bde4-7051e347539e.png: close composition and style reference. Follow its overall photographic integration, large dynamic forward-slanted condensed title, small upper-left brand lockup, warm open image on the right, dark textured left overlay with subtle residential facade, lime football pitch linework and restrained corner graphics. This is the design direction to match closely, not the earlier huge isolated «Б?» poster.
+Image 3, league-outro-1920x1080.png: authoritative official league logo reference only. Use the same recognizable two residential blocks and football goal emblem with the «ДВОРОВАЯ ЛИГА» wordmark, white. No text or layout from the outro.
+
+OUTPUT DESIGN:
+Landscape 16:9, polished publish-ready sports documentary video thumbnail, one cover.
+Keep the original photo running across the canvas, with the right 55-60% visibly warm and luminous. The goalkeeper should be large and fully legible in the lower-right half. Left 40-45% blends to asphalt #151919 with a soft irregular dark gradient, subtle grain and a ghosted building facade as in the supplied style reference. No hard thick diagonal separator cutting the photo into two unrelated panels. Enough photographic life should remain behind the edge of the headline.
+Palette exactly brand off-white #F0F1E9, acid lime #D6FF3F, asphalt #151919; retain the natural amber sunlight and kit colors from the photograph. Dark left / luminous right. Athletic energy, neighborhood authenticity, editorial finish, not generic esports glow.
+Typography: very bold compressed forward-leaning Cyrillic, similar to the title in Image 2. Massive two-line title on the left:
+"ДВОРОВОЙ"
+"ВЛОГ"
+First line warm white, second acid lime. Make all letters completely visible; keep meaningful padding from edges. Do not cover the goalkeeper or stretch text beyond the left text area.
+Top-left above headline: small official league logo and wordmark, faithfully reproduced.
+Below main title: slanted lime tag with black condensed text exactly:
+"ВЫПУСК 01 · ПИЛОТ"
+Below that, a concise high-contrast two-line episode topic, readable at video-thumbnail size:
+"КТО ВЫЙДЕТ"
+"ИЗ ГРУППЫ Б?"
+Supporting small line above or below this topic, only if spacing is balanced:
+"ИНТЕРВЬЮ С ИГРОКАМИ"
+The group letter is CYRILLIC Б. Do NOT use В or Latin B. All text spelled exactly in Russian; no extra copy, team names, dates, scores, social icons, invented sponsors or decorative giant question marks. Don't add the old reference text «МАТЧИ И ИНТЕРВЬЮ ПОСЛЕ ИГР»; replace it with the episode topic specified above.
+Restraint: 1-2 thin lime field corner motifs at outer edges and a few short lime cuts, no dense grid over faces. Keep bottom-right free of small essential text for the platform timestamp.
+Aim for the supplied reference's layout and emotional effect with better typographic hierarchy and the actual episode topic. Preserve source photograph content and identities.
