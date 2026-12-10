@@ -826,8 +826,157 @@ async function main() {
         })
         .expect(400);
       assert.match(blocked.body.message, /Сначала удалите события/);
+      // Reopen applications on an actually started tournament without touching its
+      // signed match protocol, approved roster or the old persisted round lock.
+      const registrationBase = `/api/registrations/tournaments/${tournament.id}`;
+      const controlUrl = `${registrationBase}/submission-control`;
+      const oldLock = new Date('2026-11-01T10:00:00Z');
+      await db.manager.update(TournamentEntity, tournament.id, {
+        applicationsLockedAt: oldLock,
+        registrationPolicy: {
+          ...DEFAULT_REGISTRATION_POLICY,
+          allowAmendments: false,
+          deadline: '2020-01-01T00:00:00Z',
+        },
+      });
+      const autoBlocked = await request(server)
+        .get(applicationUrl)
+        .auth(admin.accessToken, { type: 'bearer' })
+        .expect(200);
+      assert.equal(autoBlocked.body.editing.canEdit, false);
+      assert.match(autoBlocked.body.editing.reason, /4-го тура/);
+      await request(server)
+        .put(controlUrl)
+        .send({ enabled: true, expectedUpdatedAt: null })
+        .expect(401);
+      await request(server)
+        .put(controlUrl)
+        .auth(successor.accessToken, { type: 'bearer' })
+        .send({ enabled: true, expectedUpdatedAt: null })
+        .expect(403);
+      for (const body of [
+        { enabled: 'true', expectedUpdatedAt: null },
+        { enabled: true },
+        { enabled: true, expectedUpdatedAt: 'bad-date' },
+      ])
+        await request(server)
+          .put(controlUrl)
+          .auth(admin.accessToken, { type: 'bearer' })
+          .send(body)
+          .expect(400);
+      const opened = await request(server)
+        .put(controlUrl)
+        .auth(admin.accessToken, { type: 'bearer' })
+        .send({ enabled: true, expectedUpdatedAt: null })
+        .expect(200);
+      assert.equal(opened.body.updatedByUserId, admin.user.id);
+      const manualDetail = await request(server)
+        .get(applicationUrl)
+        .auth(admin.accessToken, { type: 'bearer' })
+        .expect(200);
+      assert.equal(manualDetail.body.editing.canEdit, true);
+      assert.equal(manualDetail.body.editing.locksAt, null);
+      assert.equal(
+        manualDetail.body.application.approvedRevisionId,
+        draft.currentRevisionId,
+      );
+      const initialApproved = draft.currentRevisionId;
+      // Earlier access tests removed links[1]; a new revision must use only active players.
+      const amendment = await request(server)
+        .put(applicationUrl)
+        .auth(successor.accessToken, { type: 'bearer' })
+        .send({
+          playerIds: links
+            .filter((l) => l.id !== links[1].id)
+            .map((l) => l.playerId),
+          representatives: [],
+          expectedRevisionId: initialApproved,
+        })
+        .expect(200);
+      await request(server)
+        .post(`${applicationUrl}/submit`)
+        .auth(successor.accessToken, { type: 'bearer' })
+        .send({ revisionId: amendment.body.currentRevisionId })
+        .expect(201);
+      const closed = await request(server)
+        .put(controlUrl)
+        .auth(admin.accessToken, { type: 'bearer' })
+        .send({ enabled: false, expectedUpdatedAt: opened.body.updatedAt })
+        .expect(200);
+      await request(server)
+        .put(controlUrl)
+        .auth(admin.accessToken, { type: 'bearer' })
+        .send({ enabled: true, expectedUpdatedAt: opened.body.updatedAt })
+        .expect(409);
+      await request(server)
+        .post(`${applicationUrl}/submit`)
+        .auth(admin.accessToken, { type: 'bearer' })
+        .send({ revisionId: amendment.body.currentRevisionId })
+        .expect(409);
+      const beforeReview = await request(server)
+        .get(applicationUrl)
+        .auth(admin.accessToken, { type: 'bearer' })
+        .expect(200);
+      assert.equal(beforeReview.body.editing.canEdit, false);
+      assert.equal(
+        beforeReview.body.application.approvedRevisionId,
+        initialApproved,
+      );
+      await request(server)
+        .post(`${registrationBase}/applications/${draft.id}/review`)
+        .auth(admin.accessToken, { type: 'bearer' })
+        .send({
+          revisionId: amendment.body.currentRevisionId,
+          decision: 'approve',
+        })
+        .expect(201);
+      const afterReview = await request(server)
+        .get(applicationUrl)
+        .auth(admin.accessToken, { type: 'bearer' })
+        .expect(200);
+      assert.equal(
+        afterReview.body.application.approvedRevisionId,
+        amendment.body.currentRevisionId,
+      );
+      assert.equal(afterReview.body.editing.canEdit, false);
+      const unchanged = await db.manager.findOneByOrFail(TournamentEntity, {
+        id: tournament.id,
+      });
+      assert.equal(
+        unchanged.applicationsLockedAt?.toISOString(),
+        oldLock.toISOString(),
+      );
+      assert.equal(unchanged.registrationPolicy?.allowAmendments, false);
+      assert.equal(
+        unchanged.applicationSubmissionControl?.updatedAt,
+        closed.body.updatedAt,
+      );
+      // Manual reopening must not admit another team into the existing calendar.
+      await request(server)
+        .put(controlUrl)
+        .auth(admin.accessToken, { type: 'bearer' })
+        .send({ enabled: true, expectedUpdatedAt: closed.body.updatedAt })
+        .expect(200);
+      await db.manager.update(TeamEntity, opponent.id, {
+        profileStatus: 'published',
+      });
+      const newTeamBlocked = await request(server)
+        .put(`${registrationBase}/teams/${opponent.id}`)
+        .auth(admin.accessToken, { type: 'bearer' })
+        .send({ playerIds: [], representatives: [] })
+        .expect(409);
+      assert.match(newTeamBlocked.body.message, /только дозаявки/);
+      await db.manager.update(TournamentEntity, tournament.id, {
+        lifecycleStatus: TournamentLifecycleStatus.COMPLETED,
+      });
+      const finalControl = unchanged.applicationSubmissionControl;
+      await request(server)
+        .put(controlUrl)
+        .auth(admin.accessToken, { type: 'bearer' })
+        .send({ enabled: false, expectedUpdatedAt: finalControl?.updatedAt })
+        .expect(409);
       console.log(
-        'PASS: migrations; signup → team → squad → approved tournament application → roster submission/approval/return/correction history; non-playing manager; captain without grant denied; community-scoped referees; atomic ownership keep/manager/revoke; last-owner protection; reviewed access; upload validation',
+        'PASS: migrations; team access and match roster workflows; manual application reopen/close on started tournament; HTTP permissions and validation; stale admin tab protection; review after closure; approved roster preserved; completed tournament protected',
       );
     } finally {
       await app.close();

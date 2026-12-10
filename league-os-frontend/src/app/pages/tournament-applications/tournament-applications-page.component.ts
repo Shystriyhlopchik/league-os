@@ -94,8 +94,15 @@ export class TournamentApplicationsPageComponent {
     readonly editing = signal(false);
     readonly cutoffReached = signal(false);
     readonly deadlineReached = signal(false);
+    readonly approvalBlocked = computed(
+        () =>
+            (this.cutoffReached() &&
+                !this.detail()?.tournament.applicationSubmissionControl) ||
+            this.detail()?.tournament.lifecycleStatus === 'completed',
+    );
     readonly editBlockedReason = computed(() =>
-        this.cutoffReached()
+        this.cutoffReached() &&
+        !this.detail()?.tournament.applicationSubmissionControl
             ? 'С начала 4-го тура изменение и утверждение заявок на турнир запрещено'
             : this.deadlineReached() &&
                 !this.detail()?.application?.approvedRevisionId
@@ -450,6 +457,8 @@ export class TournamentApplicationsPageComponent {
         this.clearTimers();
         this.cutoffReached.set(detail.editing.locked);
         this.deadlineReached.set(false);
+        // A manual decision is authoritative; old initial deadlines and round timers no longer apply.
+        if (detail.tournament.applicationSubmissionControl) return;
         const now = new Date(detail.editing.serverNow).getTime();
         const arm = (
             remaining: number,
@@ -713,6 +722,46 @@ export class TournamentApplicationsPageComponent {
             this.notice.set('Настройки заявки сохранены');
         });
     }
+    setSubmissionEnabled(enabled: boolean) {
+        const settings = this.settings();
+        if (!settings?.canControlSubmissions || !this.canLeavePage()) return;
+        if (
+            !window.confirm(
+                enabled
+                    ? 'Разрешить заявки и дозаявки независимо от срока регистрации и тура? Разрешение будет действовать до ручного отключения.'
+                    : 'Запретить изменения и отправку заявок? Утверждённые составы сохранятся, отправленные заявки можно будет рассмотреть.',
+            )
+        )
+            return;
+        return this.run(async () => {
+            const control = await firstValueFrom(
+                this.api.setSubmissionControl(
+                    settings.tournament.id,
+                    enabled,
+                    settings.tournament.applicationSubmissionControl
+                        ?.updatedAt ?? null,
+                ),
+            );
+            // Use the server-confirmed value, never an optimistic local toggle.
+            this.settings.update((s) =>
+                s
+                    ? {
+                          ...s,
+                          tournament: {
+                              ...s.tournament,
+                              applicationSubmissionControl: control,
+                          },
+                      }
+                    : s,
+            );
+            await this.loadTournament();
+            this.notice.set(
+                enabled
+                    ? 'Отправка заявок и дозаявок разрешена до ручного отключения'
+                    : 'Отправка заявок и дозаявок запрещена. Утверждённые составы сохранены',
+            );
+        });
+    }
     viewApplication(app: TournamentApplication) {
         if (!this.canLeavePage()) return;
         return this.run(async () => {
@@ -726,11 +775,7 @@ export class TournamentApplicationsPageComponent {
     }
     review(decision: 'approve' | 'return') {
         return this.run(async () => {
-            if (
-                decision === 'approve' &&
-                (this.cutoffReached() ||
-                    this.detail()?.tournament.lifecycleStatus === 'completed')
-            ) {
+            if (decision === 'approve' && this.approvalBlocked()) {
                 this.error.set(this.editBlockedReason() || 'Турнир завершён');
                 return;
             }

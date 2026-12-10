@@ -1,0 +1,24 @@
+Generation mode: built-in image_gen, compositing with local references.
+Reference 1: league-os-frontend/public/brand/photos/match-duel.jpg
+Reference 2: docs/design-assets/video-outro/league-outro-1920x1080.png
+
+Use case: ads-marketing / compositing.
+Create a finished Russian football vlog video thumbnail, landscape 16:9, ideally 1920x1080. This is episode 01, the pilot of the real amateur football brand «Дворовая лига». Topic: interviews with players about the main contenders to advance from Group Б. Produce one polished publish-ready cover, not a mockup and not a collage of alternatives.
+
+INPUTS:
+Image 1 (match-duel.jpg): actual league archive photograph to composite as the photographic background on the right. Keep the real players, faces, kits and action natural and recognizable; do not invent new people or interviews, microphones, sponsor logos or team crests. Do not identify the photographed players as specific interviewees or favorites. Keep source attribution IVANOV / GEOMETRIA legible as a small discreet photo credit.
+Image 2 (league-outro-1920x1080.png): authoritative visual identity reference ONLY. Extract the official architectural logo (two residential blocks and football goal) and the «ДВОРОВАЯ ЛИГА» wordmark faithfully. Do NOT reuse any of the outro sentences.
+
+Art direction: daring authentic neighborhood football editorial, street-sport energy, documentary photography plus bold disciplined poster typography. Brand asphalt #151919, warm off-white #F0F1E9, vivid acid lime #D6FF3F. Condensed Oswald-style bold uppercase Cyrillic headline; Manrope-style clean supporting text. Crisp professional typography and optical spacing, not generic AI gaming art. No red graphic accents, no neon glow, no 3D lettering, no fake broadcast screenshots.
+
+Composition: strong asymmetric split; deep asphalt left approximately 55% for a massive readable headline, photographic right half with the duel players large, subtle dark gradient blends the sides. A single energetic lime diagonal slab and restrained pitch/net linework connect the layout, small tactile grain. Keep hierarchy clean, not a busy flyer. The headline is dominant and easily readable at mobile thumbnail size. Keep important content inside safe margins, leave bottom-right quiet for a platform duration badge.
+Upper-left: the actual league logo and wordmark from reference, in off-white, small but clearly recognizable.
+Upper-right: compact lime badge, black type, exactly "ВЛОГ 01".
+Main title left in 3 lines, exact Russian text and spelling:
+"КТО ВЫЙДЕТ"
+"ИЗ ГРУППЫ"
+"Б?"
+Make "Б?" especially striking in lime, with the first two lines warm off-white; balance into a coherent large typography block. The group character is the Cyrillic letter Б, NOT Latin B, NOT Cyrillic В.
+Below headline: short supporting line exactly "ИНТЕРВЬЮ С ИГРОКАМИ".
+Bottom-left: understated outlined lime label exactly "ПИЛОТНЫЙ ВЫПУСК".
+No other marketing copy, dates, scores, promises, team names, invented sponsors, trophy or crown. Do not imply winners are already known. Sharp typography, authentic league identity, premium sports-media thumbnail finish.

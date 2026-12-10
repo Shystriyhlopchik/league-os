@@ -17,6 +17,7 @@ import { CommunitySquadsService } from './community-squads.service';
 import { TournamentApplicationsService } from './tournament-applications.service';
 import {
   AddExistingPlayerDto,
+  ApplicationSubmissionControlDto,
   RegistrationPolicyDto,
   ReviewApplicationDto,
   ReviewTransferDto,
@@ -111,6 +112,13 @@ export class RegistrationsController {
     @Req() req: Request,
   ) {
     return this.applications.configure(id, dto, req.user);
+  }
+  @Put('tournaments/:id/submission-control') submissionControl(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ApplicationSubmissionControlDto,
+    @Req() req: Request,
+  ) {
+    return this.applications.setSubmissionControl(id, dto, req.user);
   }
   @Post('tournaments/:id/open') open(
     @Param('id', ParseIntPipe) id: number,

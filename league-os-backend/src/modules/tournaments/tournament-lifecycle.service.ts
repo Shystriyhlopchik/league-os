@@ -918,7 +918,11 @@ export class TournamentLifecycleService {
       if (dto.postponed && !dto.reason?.trim())
         throw new BadRequestException('Укажите причину переноса');
       const allMatches = await manager.find(MatchEntity, { where: { tournamentId } });
-      if (tournament.registrationRequired && !tournament.applicationsLockedAt) {
+      if (
+        tournament.registrationRequired &&
+        !tournament.applicationsLockedAt &&
+        !tournament.applicationSubmissionControl
+      ) {
         const window = applicationEditWindow(allMatches);
         if (window.locked) {
           tournament.applicationsLockedAt = window.locksAt ? new Date(window.locksAt) : new Date();

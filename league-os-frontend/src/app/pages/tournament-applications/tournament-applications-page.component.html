@@ -127,6 +127,46 @@
                         [busy]="busy()"
                         (selected)="selectWorkflow($event)"
                     />
+                    <section class="card submission-control" aria-labelledby="submission-control-title">
+                        <div class="section-heading">
+                            <div>
+                                <p class="eyebrow">Ручное управление</p>
+                                <h2 id="submission-control-title">Отправка заявок и дозаявок</h2>
+                            </div>
+                            <span class="badge" role="status">
+                                @if (s.tournament.applicationSubmissionControl; as control) {
+                                    {{ control.enabled ? "Разрешена администратором" : "Запрещена администратором" }}
+                                } @else {
+                                    По срокам и регламенту
+                                }
+                            </span>
+                        </div>
+                        <p class="hint">
+                            Ручное разрешение действует до отключения и имеет приоритет над сроком
+                            регистрации, запретом доработки состава и ограничением с 4-го тура.
+                            После запуска турнира доступны только дозаявки допущенных команд.
+                            Уже отправленные заявки можно рассмотреть и после отключения.
+                        </p>
+                        @if (s.tournament.applicationSubmissionControl; as control) {
+                            <p class="hint">Изменено {{ control.updatedAt | date: "dd.MM.yyyy HH:mm" : "+0300" }} (МСК)</p>
+                        }
+                        @if (s.canControlSubmissions && s.tournament.lifecycleStatus !== "completed" && s.tournament.registrationStatus !== "not_open") {
+                            <div class="actions">
+                                <button type="button" (click)="setSubmissionEnabled(true)"
+                                    [disabled]="s.tournament.applicationSubmissionControl?.enabled === true">
+                                    Разрешить отправку
+                                </button>
+                                <button type="button" (click)="setSubmissionEnabled(false)"
+                                    [disabled]="s.tournament.applicationSubmissionControl?.enabled === false">
+                                    Запретить отправку
+                                </button>
+                            </div>
+                        } @else if (s.tournament.lifecycleStatus === "completed") {
+                            <p class="hint">Турнир завершён. Отправка заявок недоступна.</p>
+                        } @else if (s.tournament.registrationStatus === "not_open") {
+                            <p class="hint">Сначала откройте первоначальный приём заявок в конструкторе.</p>
+                        }
+                    </section>
                     @if (section() === "registration") {
                         <section class="card">
                             <h2>2. Открыть приём заявок</h2>
@@ -221,7 +261,7 @@
                                         Сохранить настройки
                                     </button>
                                 }
-                                @if (s.tournament.lifecycleStatus === "draft") {
+                                @if (s.tournament.lifecycleStatus === "draft" && !s.tournament.applicationSubmissionControl) {
                                     @if (
                                         s.tournament.registrationStatus !==
                                         "open"
@@ -253,7 +293,7 @@
                                 или закрытием регистрации. Закрытие регистрации
                                 не утверждает заявки автоматически. До запуска
                                 турнира рассмотрите все отправленные заявки.
-                                Доработки принятого состава разрешены до начала
+                                При автоматическом управлении доработки принятого состава разрешены до начала
                                 первого матча 4-го тура во всём турнире,
                                 независимо от срока первоначальной регистрации.
                             </p>
@@ -402,11 +442,7 @@
                                 <button
                                     class="primary"
                                     (click)="review('approve')"
-                                    [disabled]="
-                                        cutoffReached() ||
-                                        d.tournament.lifecycleStatus ===
-                                            'completed'
-                                    "
+                                    [disabled]="approvalBlocked()"
                                 >
                                     Утвердить заявку
                                 </button>
@@ -560,11 +596,21 @@
                     }
                     <dl class="deadlines">
                         <div>
-                            <dt>Приём новых заявок</dt>
+                            <dt>Отправка заявок</dt>
                             <dd>
-                                {{ labels[d.tournament.registrationStatus] }}
+                                @if (d.tournament.applicationSubmissionControl; as control) {
+                                    {{ control.enabled ? "Разрешена администратором" : "Запрещена администратором" }}
+                                } @else {
+                                    {{ labels[d.tournament.registrationStatus] }}
+                                }
                             </dd>
                         </div>
+                        @if (d.tournament.applicationSubmissionControl; as control) {
+                            <div>
+                                <dt>Ручное управление отправкой</dt>
+                                <dd>{{ control.enabled ? "Разрешена до отключения администратором" : "Запрещена администратором" }}</dd>
+                            </div>
+                        }
                         <div>
                             <dt>Срок первоначальной заявки</dt>
                             <dd>
@@ -581,7 +627,9 @@
                         <div>
                             <dt>Изменения утверждённого состава</dt>
                             <dd>
-                                @if (!d.policy.allowAmendments) {
+                                @if (d.tournament.applicationSubmissionControl; as control) {
+                                    {{ control.enabled ? "Разрешены до отключения администратором" : "Отправка отключена администратором" }}
+                                } @else if (!d.policy.allowAmendments) {
                                     Запрещены регламентом
                                 } @else if (d.editing.locksAt) {
                                     До
