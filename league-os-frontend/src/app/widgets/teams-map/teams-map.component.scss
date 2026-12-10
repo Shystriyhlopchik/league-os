@@ -9,17 +9,18 @@
 }
 .teams-map__header {
     display: flex;
-    justify-content: space-between;
     align-items: end;
+    justify-content: space-between;
     gap: 24px;
-    margin-bottom: 32px;
+    margin-bottom: 28px;
 }
-.teams-map__eyebrow {
+.eyebrow {
+    display: block;
     margin: 0 0 12px;
     color: var(--brand-muted);
     font-size: 10px;
     font-weight: 700;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
 }
 .teams-map__header h2 {
@@ -30,328 +31,274 @@
 .teams-map__header h2 span {
     color: var(--brand-accent);
 }
-.teams-map__all {
+a {
     display: inline-flex;
     align-items: center;
-    gap: 24px;
     min-height: 44px;
-    flex-shrink: 0;
     color: var(--brand-accent);
     font-size: 12px;
+    font-weight: 700;
     text-decoration: none;
     border-bottom: 1px solid var(--brand-border);
 }
+a:hover {
+    border-color: var(--brand-accent);
+}
+.map-filters {
+    display: flex;
+    align-items: end;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+.map-filters label {
+    display: grid;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--brand-muted);
+}
+.map-filters label:first-child {
+    flex: 1;
+    min-width: 180px;
+}
+input,
+select {
+    min-height: 44px;
+    width: 100%;
+    padding: 10px 12px;
+    color: var(--brand-concrete);
+    background: var(--brand-surface);
+    border: 1px solid var(--brand-border);
+    border-radius: 0;
+    font: inherit;
+    font-size: 13px;
+}
+.map-filters p {
+    font-size: 11px;
+    color: var(--brand-muted);
+    margin: 0 0 12px;
+}
+.reset {
+    font: 600 11px var(--brand-body-font);
+    min-height: 44px;
+    color: var(--brand-accent);
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--brand-border);
+    cursor: pointer;
+}
 .teams-map__layout {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-    gap: 32px;
+    grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr);
+    gap: 24px;
     align-items: start;
 }
-.teams-map__explorer {
+.explorer {
     min-width: 0;
 }
-.teams-map__canvas {
-    position: relative;
-    padding: 52px 16px 20px;
-    border: 1px solid var(--brand-border);
-    background: #1b211e;
-}
-.teams-map__map-caption {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    position: absolute;
-    top: 18px;
-    left: 16px;
-    right: 16px;
-    font-size: 9px;
-    color: var(--brand-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-}
-.teams-map__image {
-    display: block;
-    width: 100%;
-    aspect-ratio: 1817/981;
-}
-.teams-map__layer {
-    position: absolute;
-    inset: 52px 16px 20px;
-}
-.teams-map__marker {
-    position: absolute;
-    transform: translate(-50%, -50%);
-    width: 32px;
-    height: 32px;
-    border: 1px solid #63705e;
-    border-radius: 50%;
-    background: var(--brand-asphalt);
-    color: var(--brand-concrete);
-    display: grid;
-    place-items: center;
-    padding: 4px;
-    cursor: pointer;
-    transition:
-        border-color 0.18s,
-        background-color 0.18s,
-        box-shadow 0.18s;
-}
-.teams-map__marker img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-}
-.teams-map__marker--active {
-    z-index: 2;
-    background: var(--brand-surface-raised);
-    border-color: var(--brand-accent);
-    box-shadow: 0 0 0 4px #d6ff3f25;
-}
-.teams-map__selection-heading {
-    display: flex;
-    justify-content: space-between;
-    margin: 24px 0 12px;
+.hint {
     font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    line-height: 1.7;
+    color: var(--brand-muted);
 }
-.teams-map__selection-heading span:last-child {
-    color: var(--brand-accent);
-}
-.teams-map__teams {
+.team-list {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-}
-.teams-map__choice {
-    min-width: 0;
-    min-height: 48px;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 8px;
+    margin-top: 18px;
+    max-height: 300px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 2px;
+}
+.team-choice {
+    display: flex;
     align-items: center;
-    padding: 10px;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px;
+    min-height: 64px;
     border: 1px solid var(--brand-border);
     background: var(--brand-surface);
     color: var(--brand-concrete);
-    font-size: 11px;
     text-align: left;
     cursor: pointer;
-    overflow-wrap: anywhere;
-    transition:
-        background-color 0.18s,
-        color 0.18s;
 }
-.teams-map__number {
-    color: var(--brand-muted);
-    font: 500 14px/1 var(--brand-display-font);
-}
-.teams-map__choice-arrow {
-    color: var(--brand-accent);
-}
-.teams-map__choice--active {
-    color: var(--brand-asphalt);
-    background: var(--brand-accent);
-    border-color: var(--brand-accent);
-}
-.teams-map__choice--active .teams-map__number,
-.teams-map__choice--active .teams-map__choice-arrow {
-    color: inherit;
-}
-.teams-map__map-note,
-.teams-map__archive-note {
-    color: var(--brand-muted);
-    font-size: 10px;
-    line-height: 1.6;
-}
-.teams-map__map-note {
-    margin: 12px 0 0;
-}
-.teams-map__spotlight {
+.team-choice > span:last-child {
     min-width: 0;
-    background: var(--brand-surface);
-    border: 1px solid var(--brand-border);
 }
-.teams-map__photo-wrap {
-    position: relative;
-    height: 280px;
-    overflow: hidden;
-    background: var(--brand-asphalt);
-}
-.teams-map__photo-wrap::after {
-    content: "";
-    position: absolute;
-    inset: 45% 0 0;
-    background: linear-gradient(transparent, #101612e8);
-    pointer-events: none;
-}
-.teams-map__photo {
+.team-choice strong {
     display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center;
-    animation: map-photo-in 0.35s ease;
+    font: 600 12px var(--brand-body-font);
+    overflow-wrap: anywhere;
 }
-.teams-map__photo-fallback {
+.team-choice small {
+    display: block;
+    color: var(--brand-muted);
+    font-size: 9px;
+    margin-top: 5px;
+}
+.team-choice img,
+.initials {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+.initials {
     display: grid;
     place-items: center;
-    height: 100%;
-    color: var(--brand-accent);
-    font: 500 30px/1 var(--brand-display-font);
+    font-size: 10px;
 }
-.teams-map__photo-tag {
-    position: absolute;
-    z-index: 1;
-    top: 16px;
-    left: 16px;
-    padding: 7px 10px;
-    color: var(--brand-asphalt);
+.team-choice:hover {
+    border-color: var(--brand-accent);
+}
+.team-choice.active {
     background: var(--brand-accent);
-    font-size: 9px;
-    font-weight: 800;
-    text-transform: uppercase;
+    color: var(--brand-asphalt);
+    border-color: var(--brand-accent);
 }
-.teams-map__credit {
-    position: absolute;
-    z-index: 1;
-    bottom: 14px;
-    left: 16px;
-    right: 16px;
-    margin: 0;
-    font-size: 9px;
-    color: var(--brand-concrete);
+.team-choice.active small {
+    color: #394424;
 }
-.teams-map__identity {
-    padding: 24px;
-    border-top: 3px solid var(--brand-accent);
+.team-detail {
+    background: var(--brand-surface);
+    border: 1px solid var(--brand-border);
+    position: sticky;
+    top: 24px;
+    min-width: 0;
 }
-.teams-map__team-heading {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    min-height: 76px;
+.team-photo {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4/3;
+    object-fit: cover;
 }
-.teams-map__selected-logo {
-    width: 54px;
-    height: 54px;
-    flex-shrink: 0;
+.team-emblem {
+    display: grid;
+    place-items: center;
+    padding: 32px;
+    background: #1a2221;
+    border-bottom: 2px solid var(--brand-accent);
+    min-height: 180px;
+}
+.team-emblem img {
+    width: 120px;
+    height: 120px;
     object-fit: contain;
 }
-.teams-map__team-heading h3 {
-    margin: 0;
-    font: 500 clamp(28px, 3vw, 42px) / 1.1 var(--brand-display-font);
+.team-emblem span {
+    font: 600 56px var(--brand-display-font);
+    color: var(--brand-accent);
+}
+.identity,
+.empty-detail {
+    padding: 24px;
+}
+.identity h3,
+.empty-detail h3 {
+    margin: 0 0 18px;
+    font: 600 clamp(28px, 3vw, 42px) / 1.1 var(--brand-display-font);
     overflow-wrap: anywhere;
 }
-.teams-map__description {
-    color: var(--brand-muted);
+.identity p,
+.empty-detail p {
     font-size: 12px;
     line-height: 1.7;
-    margin: 16px 0 24px;
 }
-.teams-map__team-link {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    min-height: 48px;
+.identity .territory {
     color: var(--brand-accent);
-    text-decoration: none;
-    border-block: 1px solid var(--brand-border);
-    font-size: 13px;
     font-weight: 700;
+    margin-bottom: 4px;
 }
-.teams-map__team-link:hover {
-    color: var(--brand-concrete);
+.location-kind {
+    display: inline-block;
+    font-size: 10px;
+    color: var(--brand-muted);
+    border: 1px solid var(--brand-border);
+    padding: 5px 8px;
 }
-.teams-map__archive-note {
-    margin: 16px 0 0;
+.detail-block {
+    border-top: 1px solid var(--brand-border);
+    padding-top: 18px;
+    margin-top: 20px;
 }
-.teams-map__back {
-    display: none;
+.detail-block .eyebrow {
+    margin-bottom: 8px;
 }
-@keyframes map-photo-in {
-    from {
-        opacity: 0.3;
-    }
-    to {
-        opacity: 1;
-    }
+.detail-block p {
+    margin: 0 0 8px;
+}
+.team-link {
+    margin-top: 20px;
+    width: 100%;
+}
+.empty-detail {
+    padding-block: 40px;
+}
+.empty-detail h3 {
+    color: var(--brand-accent);
+    text-transform: uppercase;
+}
+.state {
+    padding: 20px;
+    border: 1px solid var(--brand-border);
 }
 @media (max-width: 1100px) {
-    .teams-map__marker {
-        width: 24px;
-        height: 24px;
-        padding: 2px;
-    }
-    .teams-map__teams {
+    .team-list {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .teams-map__layout {
-        gap: 24px;
-        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
     }
 }
 @media (max-width: 900px) {
     :host {
-        margin-block: 56px;
-        padding-inline: 12px;
-    }
-    .teams-map__header {
-        align-items: start;
-        flex-direction: column;
-        gap: 16px;
-        margin-bottom: 20px;
+        margin-block: 48px;
     }
     .teams-map__layout {
-        display: flex;
-        flex-direction: column;
-        gap: 24px;
+        grid-template-columns: 1fr;
     }
-    .teams-map__explorer,
-    .teams-map__spotlight {
-        width: 100%;
+    .team-detail {
+        position: static;
     }
-    .teams-map__canvas {
-        display: none;
-    }
-    .teams-map__selection-heading {
-        margin-top: 0;
-    }
-    .teams-map__choice {
-        font-size: 12px;
-        min-height: 48px;
-    }
-    .teams-map__photo-wrap {
-        height: 230px;
-    }
-    .teams-map__identity {
+    .team-emblem {
+        min-height: 140px;
         padding: 20px;
     }
-    .teams-map__team-heading {
-        min-height: 54px;
+    .team-photo {
+        max-height: 280px;
     }
-    .teams-map__description {
-        margin-block: 12px 16px;
+    .team-list {
+        max-height: 230px;
     }
-    .teams-map__back {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 12px;
-        min-height: 44px;
-        margin-top: 12px;
-        color: var(--brand-accent);
-        font-size: 11px;
-        text-decoration: none;
+    .map-filters p {
+        width: 100%;
+        margin: 0;
+    }
+    .map-filters label {
+        flex: 1;
+    }
+    .empty-detail {
+        padding: 24px;
     }
 }
-@media (prefers-reduced-motion: reduce) {
-    .teams-map__photo {
-        animation: none;
+@media (max-width: 480px) {
+    .teams-map__header {
+        gap: 12px;
     }
-    .teams-map__marker,
-    .teams-map__choice {
-        transition: none;
+    .teams-map__header a {
+        font-size: 10px;
+        flex-shrink: 0;
+    }
+    .team-choice {
+        padding: 10px;
+        gap: 8px;
+    }
+    .team-choice strong {
+        font-size: 11px;
+    }
+    .team-list {
+        gap: 6px;
+    }
+    .map-filters {
+        gap: 10px;
     }
 }

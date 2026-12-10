@@ -1,4 +1,3 @@
-import { ArrowUpRightComponent } from '../../../../shared/ui/arrow-up-right/arrow-up-right.component';
 import { DatePipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
@@ -12,7 +11,7 @@ import { MatchCardVm } from '../../model/match-card.vm';
 
 @Component({
     selector: 'app-match-schedule-row',
-    imports: [ArrowUpRightComponent, DatePipe],
+    imports: [DatePipe],
     templateUrl: './match-schedule-row.component.html',
     styleUrl: './match-schedule-row.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,14 +23,15 @@ export class MatchScheduleRowComponent {
     readonly showScore = computed(() =>
         ['finished', 'live'].includes(this.match().status),
     );
-    readonly statusLabel = computed(
-        () => this.match().postponed ? 'Новая дата уточняется' :
-            ({
-                scheduled: 'Начало матча',
-                live: 'Идёт матч',
-                finished: 'Матч окончен',
-                cancelled: 'Отменён',
-            })[this.match().status],
+    readonly statusLabel = computed(() =>
+        this.match().postponed
+            ? 'Новая дата уточняется'
+            : {
+                  scheduled: 'Начало матча',
+                  live: 'Идёт матч',
+                  finished: 'Матч окончен',
+                  cancelled: 'Отменён',
+              }[this.match().status],
     );
     readonly roundLabel = computed(() => {
         const round = this.match().round;

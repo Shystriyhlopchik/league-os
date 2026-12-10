@@ -10,9 +10,7 @@
                 <p>Наш футбол. В кадре.</p>
                 <h2 id="videos-title">Игра со звуком<span>.</span></h2>
             </div>
-            <span class="videos__label"
-                >Видео лиги <i aria-hidden="true" appArrowUpRight></i
-            ></span>
+            <span class="videos__label">Видео лиги</span>
         </header>
         @if (loading()) {
             <p class="videos__state" role="status">Загружаем видео…</p>
@@ -52,13 +50,10 @@
                             ><span class="video-card__title">{{
                                 video.title
                             }}</span>
-                            <span class="video-card__date"
-                                >{{ video.publishedAt | date: "dd.MM.yyyy" }}
-                                <span
-                                    aria-hidden="true"
-                                    appArrowUpRight
-                                ></span></span
-                        ></span>
+                            <span class="video-card__date">{{
+                                video.publishedAt | date: "dd.MM.yyyy"
+                            }}</span></span
+                        >
                     </button>
                 }
             </div>

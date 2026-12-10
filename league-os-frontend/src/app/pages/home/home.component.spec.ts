@@ -10,7 +10,6 @@ import { of } from 'rxjs';
 import { TournamentsApi } from '../../entities/tournaments/api/tournaments.api';
 import { StandingsApi } from '../../entities/standings/api/standings.api';
 import { HomeComponent } from './home.component';
-import { ArrowUpRightComponent } from '../../shared/ui/arrow-up-right/arrow-up-right.component';
 import { Tournament } from '../../entities/tournaments/model/tournaments.model';
 
 describe('Yard editorial home', () => {
@@ -32,7 +31,7 @@ describe('Yard editorial home', () => {
         })
             .overrideComponent(HomeComponent, {
                 set: {
-                    imports: [RouterLink, ArrowUpRightComponent],
+                    imports: [RouterLink],
                     schemas: [NO_ERRORS_SCHEMA],
                 },
             })
@@ -48,18 +47,46 @@ describe('Yard editorial home', () => {
             'IVANOV / GEOMETRIA',
         );
     });
-    it('uses vector arrows in the story link and moving strip, not emoji-prone text', () => {
+    it('uses text-only public links and typographic separators without decorative arrows', () => {
         expect(
-            fixture.nativeElement.querySelector(
-                '.yard-story a span[appArrowUpRight] svg',
-            ),
-        ).not.toBeNull();
+            fixture.nativeElement.querySelector('[appArrowUpRight]'),
+        ).toBeNull();
+        const primary = fixture.nativeElement.querySelector(
+            '.league-intro__primary',
+        );
+        const secondary = fixture.nativeElement.querySelector(
+            '.league-intro__secondary',
+        );
+        expect(primary.textContent.trim()).toBe('На поле');
+        expect(primary.getAttribute('href')).toBe('/matches');
+        expect(secondary.textContent.trim()).toBe('Команды лиги');
+        expect(secondary.getAttribute('href')).toBe('/team');
         expect(
-            fixture.nativeElement.querySelectorAll(
-                '.yard-line i[appArrowUpRight] svg',
-            ).length,
+            fixture.nativeElement.querySelectorAll('.yard-line__separator')
+                .length,
         ).toBe(18);
         expect(fixture.nativeElement.textContent).not.toContain('↗');
+        const links: HTMLAnchorElement[] = Array.from(
+            fixture.nativeElement.querySelectorAll('a'),
+        );
+        expect(
+            links.every((link) => !/[↗→]/.test(link.textContent ?? '')),
+        ).toBeTrue();
+    });
+    it('preserves labelled previous and next photo controls', () => {
+        const controls = fixture.nativeElement.querySelector(
+            '.league-intro__controls',
+        );
+        expect(
+            controls
+                .querySelector('button[aria-label="Предыдущая фотография"]')
+                .textContent.trim(),
+        ).toBe('←');
+        expect(
+            controls
+                .querySelector('button[aria-label="Следующая фотография"]')
+                .textContent.trim(),
+        ).toBe('→');
     });
     it('keeps one RTB slot after the story even without an active tournament', () => {
         const story = fixture.nativeElement.querySelector('.yard-story');
@@ -85,14 +112,22 @@ describe('Yard editorial home', () => {
             fixture.nativeElement.querySelectorAll('app-yandex-ad').length,
         ).toBe(1);
     });
-    it('keeps calendar and team navigation and does not invent tournament results', () => {
+    it('keeps community match and team navigation without an active tournament', () => {
         expect(
             fixture.nativeElement.querySelector('a[href="/matches"]'),
         ).not.toBeNull();
         expect(
             fixture.nativeElement.querySelector('a[href="/team"]'),
         ).not.toBeNull();
-        expect(fixture.nativeElement.querySelector('.home-matches')).toBeNull();
+        // The community match slider stays available independently of the rating tournament.
+        expect(
+            fixture.nativeElement.querySelector(
+                '.home-matches app-matches-slider',
+            ),
+        ).not.toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('app-top-players-ovr'),
+        ).toBeNull();
     });
     it('lets users pause and resume the decorative moving strip', () => {
         const button: HTMLButtonElement =

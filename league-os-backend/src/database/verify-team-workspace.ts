@@ -976,6 +976,35 @@ async function main() {
         .send({ enabled: false, expectedUpdatedAt: finalControl?.updatedAt })
         .expect(409);
       console.log(
+        'Checking confirmed team geography and administrator-only location changes',
+      );
+      const mapUrl = `${profileUrl}/map-location`;
+      const mapProfile = await db.manager.findOneByOrFail(TeamEntity, { id: teamId });
+      const geographicPoint = { latitude: 56.13, longitude: 47.25, district: 'Калининский', label: 'Тестовая публичная территория', kind: 'origin' };
+      const initialMap = await request(server).get('/api/teams/map').expect(200);
+      assert.equal(initialMap.body.teams.find((t: any) => t.id === teamId).location, null);
+      await request(server).patch(mapUrl).send({ expectedVersion: mapProfile.profileVersion, location: geographicPoint }).expect(401);
+      await request(server).patch(mapUrl).auth(successor.accessToken, { type: 'bearer' }).send({ expectedVersion: mapProfile.profileVersion, location: geographicPoint }).expect(403);
+      await request(server).patch(mapUrl).auth(admin.accessToken, { type: 'bearer' }).send({ expectedVersion: mapProfile.profileVersion, location: { ...geographicPoint, latitude: 90 } }).expect(400);
+      const located = await request(server).patch(mapUrl).auth(admin.accessToken, { type: 'bearer' }).send({ expectedVersion: mapProfile.profileVersion, location: geographicPoint }).expect(200);
+      const publicMap = await request(server).get('/api/teams/map').expect(200);
+      const publicTeam = publicMap.body.teams.find((t: any) => t.id === teamId);
+      assert.equal(publicTeam.location.longitude, 47.25);
+      assert.equal(publicTeam.location.latitude, 56.13);
+      assert.equal(publicTeam.createdByUserId, undefined);
+      assert.equal(publicTeam.profileVersion, undefined);
+      await request(server).patch(mapUrl).auth(admin.accessToken, { type: 'bearer' }).send({ expectedVersion: mapProfile.profileVersion, location: null }).expect(409);
+      // Generic profile editing must not be a back door around the administrator-only endpoint.
+      const ordinary = await request(server).patch(profileUrl).auth(successor.accessToken, { type: 'bearer' }).send({ expectedVersion: located.body.team.profileVersion, mapLocation: null }).expect(200);
+      assert.equal(ordinary.body.team.mapLocation.latitude, 56.13);
+      await request(server).patch(mapUrl).auth(admin.accessToken, { type: 'bearer' }).send({ expectedVersion: ordinary.body.team.profileVersion, location: null }).expect(200);
+      const clearedMap = await request(server).get('/api/teams/map').expect(200);
+      assert.equal(clearedMap.body.teams.find((t: any) => t.id === teamId).location, null);
+      const unavailable = await db.manager.save(TeamEntity, { name: 'Тестовый черновик карты', slug: `draft-map-${suffix}`, profileStatus: 'draft' });
+      const filteredMap = await request(server).get('/api/teams/map').expect(200);
+      assert.equal(filteredMap.body.teams.some((t: any) => t.id === unavailable.id), false);
+      await request(server).get('/api/teams/map?communityId=99999999').expect(404);
+      console.log(
         'PASS: migrations; team access and match roster workflows; manual application reopen/close on started tournament; HTTP permissions and validation; stale admin tab protection; review after closure; approved roster preserved; completed tournament protected',
       );
     } finally {

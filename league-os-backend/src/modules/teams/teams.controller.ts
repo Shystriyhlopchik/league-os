@@ -22,6 +22,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { BadRequestException } from '@nestjs/common';
 import { memoryStorage } from 'multer';
 import { TeamPublicService } from './team-public.service';
+import { TeamMapService } from './team-map.service';
 import {
   TeamPublicQuery,
   TeamStatisticsQuery,
@@ -35,11 +36,17 @@ export class TeamsController {
     private readonly teamsService: TeamsService,
     private readonly teamPlayersService: TeamPlayersService,
     private readonly publicTeams: TeamPublicService,
+    private readonly mapTeams: TeamMapService,
   ) {}
 
   @Get()
   findMany() {
     return this.teamsService.findMany();
+  }
+
+  @Get('map')
+  map(@Query() query: TeamPublicQuery) {
+    return this.mapTeams.publicMap(query.communityId);
   }
 
   @Get(':teamId')

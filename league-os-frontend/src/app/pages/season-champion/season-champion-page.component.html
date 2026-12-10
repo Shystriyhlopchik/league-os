@@ -17,7 +17,6 @@
                 <section class="champion-hero" aria-labelledby="champion-title">
                     <div class="champion-hero__identity">
                         <p class="champion-hero__eyebrow">
-                            <span aria-hidden="true" appArrowUpRight></span>
                             {{ page.season.name }}
                             @if (page.season.year) {
                                 · {{ page.season.year }}
@@ -54,12 +53,7 @@
                                     }}</span>
                                 }
                             </span>
-                            <strong>{{ seasonChampion.team.name }}</strong
-                            ><span
-                                class="champion-team__arrow"
-                                aria-hidden="true"
-                                appArrowUpRight
-                            ></span>
+                            <strong>{{ seasonChampion.team.name }}</strong>
                         </a>
                         <a class="champion-hero__squad-link" href="#squad-title"
                             >Те, кто сделал этот сезон
@@ -123,9 +117,8 @@
                             }}</time>
                         }
                         <a [routerLink]="['/tournaments', page.tournament.id]"
-                            >Весь турнир
-                            <span aria-hidden="true" appArrowUpRight></span
-                        ></a>
+                            >Весь турнир</a
+                        >
                     </div>
                 </section>
                 <section class="champion-squad" aria-labelledby="squad-title">
@@ -230,7 +223,7 @@
                             состава.
                         </p>
                         <a [routerLink]="['/tournaments', page.tournament.id]"
-                            >Смотреть турнир <span appArrowUpRight></span></a
+                            >Смотреть турнир</a
                         ><small>Фото: IVANOV / GEOMETRIA</small>
                     </div>
                 </section>

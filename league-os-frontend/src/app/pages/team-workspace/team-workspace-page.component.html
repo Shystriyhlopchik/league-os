@@ -590,6 +590,16 @@
                             </p>
                         }
                     </fieldset>
+                    @if (canManageMap()) {
+                        <app-team-location-editor
+                            [communityId]="p.communityId"
+                            [teamId]="p.team.id"
+                            [expectedVersion]="p.team.profileVersion"
+                            [value]="p.team.mapLocation || null"
+                            [disabled]="busy() || profileDirty()"
+                            (saved)="applyMapProfile($event)"
+                        />
+                    }
                 </section>
             }
 

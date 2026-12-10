@@ -1,162 +1,213 @@
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, RouterLink } from '@angular/router';
+import { of, Subject, throwError } from 'rxjs';
+import { TeamMapApi, TeamMapView } from '../../entities/team/api/team-map.api';
+import {
+    TeamOverview,
+    TeamPublicApi,
+} from '../../entities/team/api/team-public.api';
 import { TeamsMapComponent } from './teams-map.component';
 
-describe('Teams map explorer', () => {
-    let fixture: ComponentFixture<TeamsMapComponent>;
-    let component: TeamsMapComponent;
-    const choices = (): HTMLButtonElement[] => [
-        ...fixture.nativeElement.querySelectorAll('.teams-map__choice'),
-    ];
-    const markers = (): HTMLButtonElement[] => [
-        ...fixture.nativeElement.querySelectorAll('.teams-map__marker'),
-    ];
-    const name = (): string =>
-        fixture.nativeElement.querySelector('h3').textContent.trim();
-
+describe('Geographic team map explorer', () => {
+    let fixture: ComponentFixture<TeamsMapComponent>,
+        component: TeamsMapComponent;
+    let api: jasmine.SpyObj<TeamMapApi>,
+        publicTeams: jasmine.SpyObj<TeamPublicApi>;
+    const data: TeamMapView = {
+        community: { id: 1, name: 'Лига' },
+        teams: [
+            {
+                id: 2,
+                name: 'Команда центра',
+                slug: 'club',
+                logoUrl: '/logo.png',
+                city: 'Чебоксары',
+                foundedYear: 2026,
+                location: {
+                    latitude: 56.13,
+                    longitude: 47.25,
+                    district: 'Калининский',
+                    label: 'Тестовая территория',
+                    kind: 'origin',
+                },
+            },
+            {
+                id: 3,
+                name: 'Команда без точки',
+                slug: 'unknown',
+                logoUrl: null,
+                city: 'Чебоксары',
+                foundedYear: null,
+                location: null,
+            },
+        ],
+    };
+    const overview = (name = 'Турнир'): TeamOverview => ({
+        team: {} as never,
+        communityId: 1,
+        communities: [],
+        roster: [],
+        videos: [],
+        matches: [],
+        tournaments: [
+            {
+                id: 10,
+                name,
+                seasonId: 1,
+                seasonName: 'Сезон',
+                year: 2026,
+                status: 'in_progress',
+                completed: false,
+                place: null,
+                result: '',
+            },
+        ],
+    });
+    async function settle() {
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
     beforeEach(async () => {
+        api = jasmine.createSpyObj('TeamMapApi', ['load']);
+        api.load.and.returnValue(of(data));
+        publicTeams = jasmine.createSpyObj('TeamPublicApi', ['overview']);
+        publicTeams.overview.and.returnValue(of(overview()));
         await TestBed.configureTestingModule({
             imports: [TeamsMapComponent],
-            providers: [provideRouter([])],
-        }).compileComponents();
+            providers: [
+                provideRouter([]),
+                { provide: TeamMapApi, useValue: api },
+                { provide: TeamPublicApi, useValue: publicTeams },
+            ],
+        })
+            .overrideComponent(TeamsMapComponent, {
+                set: {
+                    imports: [FormsModule, RouterLink, DatePipe],
+                    schemas: [NO_ERRORS_SCHEMA],
+                },
+            })
+            .compileComponents();
         fixture = TestBed.createComponent(TeamsMapComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
+        await settle();
     });
-
-    it('keeps all existing teams and selects the first without fabricated statistics', () => {
-        expect(markers().length).toBe(12);
-        expect(choices().length).toBe(12);
-        expect(name()).toBe('Арман');
-        expect(choices()[0].getAttribute('aria-pressed')).toBe('true');
-        expect(markers()[0].getAttribute('aria-pressed')).toBe('true');
-        expect(
-            fixture.nativeElement
-                .querySelector('.teams-map__team-link')
-                .getAttribute('href'),
-        ).toBe('/team/2');
-    });
-
-    it('uses the new vector scheme instead of the old red raster', () => {
-        expect(
-            fixture.nativeElement
-                .querySelector('.teams-map__image')
-                .getAttribute('src'),
-        ).toBe('/brand/elements/cheboksary-map.svg');
-        expect(fixture.nativeElement.textContent).toContain(
-            'не адреса домашних площадок',
+    it('uses the public community API and never invents geography for a team', () => {
+        expect(api.load).toHaveBeenCalledTimes(1);
+        expect(component.teams().length).toBe(2);
+        expect(component.points().length).toBe(1);
+        expect(component.points()[0]).toEqual(
+            jasmine.objectContaining({
+                id: 2,
+                latitude: 56.13,
+                longitude: 47.25,
+            }),
         );
-    });
-
-    it('selects a team on map hover and synchronises the list and details', () => {
-        markers()[1].dispatchEvent(new MouseEvent('mouseenter'));
-        fixture.detectChanges();
-        expect(name()).toBe('ЧЭТК');
-        expect(choices()[1].getAttribute('aria-pressed')).toBe('true');
-        expect(choices()[0].getAttribute('aria-pressed')).toBe('false');
         expect(
-            fixture.nativeElement
-                .querySelector('.teams-map__team-link')
-                .getAttribute('href'),
-        ).toBe('/team/12');
-    });
-
-    it('supports list focus and click without navigating away', () => {
-        choices()[8].dispatchEvent(new FocusEvent('focus'));
-        fixture.detectChanges();
-        expect(name()).toBe('Дизель');
-        choices()[3].click();
-        fixture.detectChanges();
-        expect(name()).toBe('Новые Лапсары');
-        expect(markers()[3].getAttribute('aria-pressed')).toBe('true');
-        expect(choices()[3].getAttribute('aria-controls')).toBe(
-            fixture.nativeElement.querySelector('article').id,
-        );
-    });
-
-    it('uses attributed shared archive images without claiming to show the selected team', () => {
-        const before = fixture.nativeElement.querySelector('.teams-map__photo');
-        component.selectTeam(2);
-        fixture.detectChanges();
-        const after = fixture.nativeElement.querySelector('.teams-map__photo');
-        expect(after).not.toBe(before);
-        expect(after.getAttribute('src')).toBe('/brand/photos/match-duel.jpg');
-        expect(fixture.nativeElement.textContent).toContain(
-            'IVANOV / GEOMETRIA',
-        );
-        expect(fixture.nativeElement.textContent).toContain(
-            'не фотография выбранной команды',
-        );
-    });
-
-    it('handles failed logos without assigning the failure to another team', () => {
-        markers()[0].querySelector('img')!.dispatchEvent(new Event('error'));
-        fixture.detectChanges();
-        expect(markers()[0].textContent?.trim()).toBe('А');
-        expect(
-            fixture.nativeElement.querySelector('.teams-map__selected-logo'),
-        ).toBeNull();
-        component.selectTeam(2);
-        fixture.detectChanges();
-        expect(
-            fixture.nativeElement
-                .querySelector('.teams-map__selected-logo')
-                .getAttribute('src'),
-        ).toBe(component.teams[1].logoUrl);
-    });
-
-    it('shows a branded fallback if an archive image fails', () => {
-        fixture.nativeElement
-            .querySelector('.teams-map__photo')
-            .dispatchEvent(new Event('error'));
-        fixture.detectChanges();
-        expect(
-            fixture.nativeElement.querySelector('.teams-map__photo'),
+            fixture.nativeElement.querySelector('.teams-map__image'),
         ).toBeNull();
         expect(
-            fixture.nativeElement.querySelector('.teams-map__photo-fallback'),
-        ).not.toBeNull();
-        component.selectTeam(2);
+            fixture.nativeElement.querySelectorAll('.team-choice').length,
+        ).toBe(2);
+    });
+    it('filters both the map and list by name and confirmed district', () => {
+        component.query.set('без точки');
         fixture.detectChanges();
-        expect(
-            fixture.nativeElement.querySelector('.teams-map__photo'),
-        ).not.toBeNull();
+        expect(component.filtered().length).toBe(1);
+        expect(component.points()).toEqual([]);
+        component.query.set('');
+        component.district.set('Калининский');
+        expect(component.filtered().map((t) => t.id)).toEqual([2]);
     });
-
-    it('ignores unknown teams and keeps original map coordinates', () => {
-        component.selectTeam(999);
+    it('opens a real team card on click, not incidental hover', async () => {
+        const choice = fixture.nativeElement.querySelector('.team-choice');
+        choice.dispatchEvent(new MouseEvent('mouseenter'));
         fixture.detectChanges();
-        expect(name()).toBe('Арман');
-        expect(markers()[0].style.left).toBe('32%');
-        expect(markers()[0].style.top).toBe('96%');
-    });
-
-    it('provides a return link from the mobile card to the team choices', () => {
-        const link = fixture.nativeElement.querySelector('.teams-map__back');
-        expect(link.getAttribute('href')).toBe('#teams-map-choices');
+        expect(component.selectedTeam()).toBeNull();
+        choice.click();
+        await settle();
+        expect(component.selectedTeam()?.id).toBe(2);
+        expect(publicTeams.overview).toHaveBeenCalledWith(2, 1);
         expect(
-            fixture.nativeElement.querySelector('#teams-map-choices'),
-        ).not.toBeNull();
-    });
-
-    it('reveals the updated card after a mobile pointer selection with reduced-motion support', () => {
-        spyOn(window, 'matchMedia').and.returnValue({
-            matches: true,
-        } as MediaQueryList);
-        const panel = fixture.nativeElement.querySelector(
-            '.teams-map__spotlight',
+            fixture.nativeElement
+                .querySelector('.team-link')
+                .getAttribute('href'),
+        ).toBe('/team/2?communityId=1');
+        expect(fixture.nativeElement.textContent).toContain(
+            'Тестовая территория',
         );
-        spyOn(panel, 'getBoundingClientRect').and.returnValue({
-            top: -500,
-            bottom: -100,
-        } as DOMRect);
-        const scroll = spyOn(panel, 'scrollIntoView');
-        choices()[1].dispatchEvent(new MouseEvent('click', { detail: 1 }));
-        fixture.detectChanges();
-        expect(name()).toBe('ЧЭТК');
-        expect(scroll).toHaveBeenCalledWith({
-            block: 'start',
-            behavior: 'instant',
-        });
+    });
+    it('keeps teams without coordinates accessible without a fake marker or archive photograph', async () => {
+        await component.selectTeam(3);
+        await settle();
+        expect(fixture.nativeElement.textContent).toContain(
+            'Территория команды пока не подтверждена',
+        );
+        expect(fixture.nativeElement.querySelector('.team-photo')).toBeNull();
+        expect(component.points().length).toBe(1);
+    });
+    it('shows the actual upcoming match in Moscow time', async () => {
+        const view = overview();
+        view.matches = [
+            {
+                id: 7,
+                tournamentId: 10,
+                tournamentName: 'Турнир',
+                matchDatetime: '2030-01-01T14:30:00',
+                round: null,
+                status: 'scheduled',
+                homeScore: null,
+                awayScore: null,
+                winnerTeamId: null,
+                venue: 'Площадка',
+                homeTeam: { id: 2, name: 'Свои', logoUrl: null },
+                awayTeam: { id: 3, name: 'Гости', logoUrl: null },
+            },
+        ];
+        publicTeams.overview.and.returnValue(of(view));
+        await component.selectTeam(2);
+        await settle();
+        expect(fixture.nativeElement.textContent).toContain('Свои — Гости');
+        expect(fixture.nativeElement.textContent).toContain('01.01.2030 14:30');
+    });
+    it('does not allow a late previous request to overwrite the selected team details', async () => {
+        const response = new Subject<TeamOverview>();
+        publicTeams.overview.and.returnValue(response);
+        const old = component.selectTeam(2);
+        publicTeams.overview.and.returnValue(of(overview('Второй турнир')));
+        await component.selectTeam(3);
+        response.next(overview('Устаревший турнир'));
+        response.complete();
+        await old;
+        expect(component.overview()?.tournaments[0].name).toBe('Второй турнир');
+    });
+    it('retains the identity and location if extra details fail', async () => {
+        publicTeams.overview.and.returnValue(
+            throwError(() => new Error('offline')),
+        );
+        await component.selectTeam(2);
+        await settle();
+        expect(component.selectedTeam()?.name).toBe('Команда центра');
+        expect(component.detailsLoading()).toBeFalse();
+        expect(
+            fixture.nativeElement.querySelector('.team-link'),
+        ).not.toBeNull();
+    });
+    it('shows a recoverable error when the team API fails', async () => {
+        api.load.and.returnValue(throwError(() => new Error('offline')));
+        await component.load();
+        await settle();
+        expect(component.failed()).toBeTrue();
+        expect(
+            fixture.nativeElement.querySelector('[role=alert]'),
+        ).not.toBeNull();
+    });
+    it('ignores unknown team IDs', async () => {
+        await component.selectTeam(999);
+        expect(component.selectedTeam()).toBeNull();
+        expect(publicTeams.overview).not.toHaveBeenCalled();
     });
 });

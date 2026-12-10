@@ -25,6 +25,7 @@ import {
     TournamentApplicationApi,
 } from '../../entities/tournament-application/tournament-application.api';
 import { TeamSquadEditorComponent } from './team-squad-editor.component';
+import { TeamLocationEditorComponent } from './team-location-editor.component';
 
 type Section = 'squad' | 'profile' | 'tournaments' | 'access';
 type AddFlow = 'none' | 'create' | 'find';
@@ -36,7 +37,13 @@ interface TournamentRow {
 
 @Component({
     selector: 'app-team-workspace-page',
-    imports: [CommonModule, FormsModule, RouterLink, TeamSquadEditorComponent],
+    imports: [
+        CommonModule,
+        FormsModule,
+        RouterLink,
+        TeamSquadEditorComponent,
+        TeamLocationEditorComponent,
+    ],
     templateUrl: './team-workspace-page.component.html',
     styleUrl: './team-workspace-page.component.scss',
 })
@@ -46,6 +53,18 @@ export class TeamWorkspacePageComponent {
     private readonly applications = inject(TournamentApplicationApi);
     private readonly route = inject(ActivatedRoute);
     @ViewChild(TeamSquadEditorComponent) squadEditor?: TeamSquadEditorComponent;
+    @ViewChild(TeamLocationEditorComponent)
+    locationEditor?: TeamLocationEditorComponent;
+    canManageMap() {
+        return (
+            this.workspace()?.reviewCommunities.some(
+                (c) => c.id === this.profile()?.communityId,
+            ) ?? false
+        );
+    }
+    applyMapProfile(view: TeamProfileView) {
+        this.applyProfile(view);
+    }
     readonly workspace = signal<TeamWorkspace | null>(null);
     readonly profile = signal<TeamProfileView | null>(null);
     readonly management = signal<TeamManagement | null>(null);
@@ -141,13 +160,15 @@ export class TeamWorkspacePageComponent {
     hasUnsavedChanges() {
         return (
             this.profileDirty() ||
+            !!this.locationEditor?.hasUnsavedChanges() ||
             this.createDirty() ||
             !!this.squadEditor?.hasUnsavedChanges() ||
             !!this.accessReason.trim()
         );
     }
     canLeavePage() {
-        if (this.busy() || this.squadBusy()) return false;
+        if (this.busy() || this.squadBusy() || this.locationEditor?.busy())
+            return false;
         return (
             !this.hasUnsavedChanges() ||
             window.confirm(
@@ -157,7 +178,12 @@ export class TeamWorkspacePageComponent {
     }
     @HostListener('window:beforeunload', ['$event'])
     beforeUnload(event: BeforeUnloadEvent) {
-        if (this.hasUnsavedChanges() || this.busy() || this.squadBusy()) {
+        if (
+            this.hasUnsavedChanges() ||
+            this.busy() ||
+            this.squadBusy() ||
+            this.locationEditor?.busy()
+        ) {
             event.preventDefault();
             event.returnValue = '';
         }
@@ -236,8 +262,13 @@ export class TeamWorkspacePageComponent {
         this.searchDone.set(false);
     }
     create() {
-        if (this.busy() || this.squadBusy()) return;
-        if (this.profileDirty() || this.squadEditor?.hasUnsavedChanges()) {
+        if (this.busy() || this.squadBusy() || this.locationEditor?.busy())
+            return;
+        if (
+            this.profileDirty() ||
+            this.squadEditor?.hasUnsavedChanges() ||
+            this.locationEditor?.hasUnsavedChanges()
+        ) {
             if (
                 !window.confirm(
                     'Перейти к новой команде? Несохранённые изменения прежней команды будут потеряны.',
@@ -265,6 +296,15 @@ export class TeamWorkspacePageComponent {
     }
     async selectSection(section: Section) {
         if (this.busy() || this.squadBusy()) return;
+        if (this.locationEditor?.busy()) return;
+        if (
+            section !== this.section() &&
+            this.locationEditor?.hasUnsavedChanges() &&
+            !window.confirm(
+                'Есть несохранённая отметка на карте. Перейти и потерять изменения?',
+            )
+        )
+            return;
         if (section === 'access' && !this.profile()?.canManageAccess) return;
         this.section.set(section);
         if (section === 'access') await this.run(() => this.loadManagement());
@@ -408,6 +448,7 @@ export class TeamWorkspacePageComponent {
                 ),
             );
             this.notice.set('Карточка обновлена с сервера');
+            this.locationEditor?.discardDraft();
         });
     }
     searchTeams() {
@@ -618,7 +659,8 @@ export class TeamWorkspacePageComponent {
         });
     }
     private async run(action: () => Promise<void>) {
-        if (this.busy() || this.squadBusy()) return;
+        if (this.busy() || this.squadBusy() || this.locationEditor?.busy())
+            return;
         this.busy.set(true);
         this.error.set('');
         this.notice.set('');

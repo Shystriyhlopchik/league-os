@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TeamEntity } from './entities/team.entity';
+import { UpdateTeamMapDto } from './dto/team-map.dto';
 import {
   TeamAccessRequestEntity,
   TeamManagementAuditEntity,
@@ -335,6 +336,26 @@ export class TeamWorkspaceService {
       throw new BadRequestException(
         'Перед публикацией укажите город или населённый пункт',
       );
+  }
+
+  async updateMapLocation(communityId: number, teamId: number, dto: UpdateTeamMapDto, actor: CommunityActor) {
+    return this.db.transaction(async manager => {
+      const team = await this.lockTeam(communityId, teamId, actor, manager);
+      if (!(await this.isCommunityAdmin(communityId, actor, manager)))
+        throw new ForbiddenException('Местоположение подтверждает администратор сообщества');
+      this.version(team, dto.expectedVersion);
+      team.mapLocation = dto.location ? {
+        latitude: dto.location.latitude, longitude: dto.location.longitude,
+        district: dto.location.district, label: dto.location.label,
+        kind: dto.location.kind, photoUrl: dto.location.photoUrl || null,
+      } : null;
+      team.profileVersion++;
+      await manager.save(TeamEntity, team);
+      await this.audit(manager, communityId, teamId, actor.id, null,
+        dto.location ? 'map_location_confirmed' : 'map_location_removed',
+        dto.location ? JSON.stringify(team.mapLocation) : 'Отметка удалена с публичной карты');
+      return { team, communityId, canManageAccess: await this.canManageAccess(communityId, teamId, actor, manager) };
+    });
   }
 
   async publish(
