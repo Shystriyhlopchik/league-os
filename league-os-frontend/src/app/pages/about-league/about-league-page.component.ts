@@ -1,17 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ArrowUpRightComponent } from '../../shared/ui/arrow-up-right/arrow-up-right.component';
 import { LeagueHistoryComponent } from './league-history.component';
 
 @Component({
     selector: 'app-about-league-page',
-    imports: [
-        RouterLink,
-        RouterLinkActive,
-        ArrowUpRightComponent,
-        LeagueHistoryComponent,
-    ],
+    imports: [RouterLink, RouterLinkActive, LeagueHistoryComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './about-league-page.component.html',
     styleUrl: './about-league-page.component.scss',

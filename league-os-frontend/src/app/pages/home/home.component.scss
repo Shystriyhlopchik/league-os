@@ -76,18 +76,12 @@
     max-width: 760px;
 }
 .league-intro__eyebrow {
-    display: flex;
-    align-items: center;
-    gap: 10px;
     margin: 0 0 18px;
     font-size: 11px;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.14em;
     color: var(--brand-accent);
-}
-.league-intro__eyebrow > span {
-    font-size: 22px;
 }
 .league-intro h1 {
     margin: 0;
@@ -115,18 +109,15 @@
 }
 .league-intro__links a {
     display: inline-flex;
-    justify-content: space-between;
+    justify-content: center;
     align-items: center;
-    gap: 28px;
     min-height: 48px;
     text-decoration: none;
     font-size: 12px;
     font-weight: 800;
-    transition:
-        background 0.2s,
-        gap 0.2s;
 }
 .league-intro__primary {
+    min-width: 144px;
     color: var(--brand-asphalt);
     background: var(--brand-accent);
     padding: 12px 24px;
@@ -134,11 +125,17 @@
 }
 .league-intro__primary:hover {
     background: var(--brand-concrete);
-    gap: 38px;
+}
+.league-intro__primary:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 3px var(--brand-asphalt);
 }
 .league-intro__secondary {
     color: var(--brand-concrete);
     border-bottom: 1px solid #ffffff60;
+}
+.league-intro__secondary:hover {
+    border-bottom-color: var(--brand-accent);
 }
 .league-intro__stamp {
     position: absolute;
@@ -236,8 +233,7 @@
     text-transform: uppercase;
     word-spacing: 0.12em;
 }
-.yard-line i {
-    font-style: normal;
+.yard-line__separator {
     margin: 0 28px;
 }
 @keyframes yard-run {
@@ -276,7 +272,6 @@
 .editorial-heading a {
     display: inline-flex;
     align-items: center;
-    gap: 28px;
     min-height: 44px;
     flex-shrink: 0;
     color: var(--brand-accent);
@@ -392,7 +387,6 @@
 }
 .yard-story a {
     display: inline-flex;
-    gap: 20px;
     align-items: center;
     min-height: 44px;
     margin-top: 12px;
@@ -460,7 +454,6 @@
     }
     .league-intro__links a {
         font-size: 11px;
-        gap: 18px;
     }
     .league-intro__primary {
         padding-inline: 18px;
@@ -509,7 +502,6 @@
         font-size: 34px;
     }
     .editorial-heading a {
-        gap: 12px;
         font-size: 10px;
     }
     .home__section {

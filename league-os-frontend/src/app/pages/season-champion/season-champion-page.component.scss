@@ -34,7 +34,9 @@
     position: relative;
     z-index: 1;
     padding: 48px 32px;
-    background: linear-gradient(90deg, #19201ef5, #19201edb), url("/brand/elements/pitch.svg") left bottom / 330px no-repeat;
+    background:
+        linear-gradient(90deg, #19201ef5, #19201edb),
+        url("/brand/elements/pitch.svg") left bottom / 330px no-repeat;
 }
 .champion-hero__eyebrow {
     display: flex;
@@ -95,11 +97,6 @@
     font: 600 clamp(28px, 3vw, 42px) / 1.1 var(--brand-display-font);
     text-transform: uppercase;
     overflow-wrap: anywhere;
-}
-.champion-team__arrow {
-    margin-left: auto;
-    font-size: 26px;
-    color: var(--brand-accent);
 }
 .champion-team:hover > strong {
     text-decoration: underline;

@@ -1,4 +1,5 @@
 @use "./brand-system";
+@use "./app/shared/ui/city-map/city-map.global";
 @import '@angular/cdk/overlay-prebuilt.css';
 
 @font-face {

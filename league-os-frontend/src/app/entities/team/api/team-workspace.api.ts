@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { ManagedTeam } from '../../tournament-application/tournament-application.api';
+import { TeamMapLocation } from './team-map.api';
 
 export interface TeamProfile {
     id: number;
@@ -16,6 +17,7 @@ export interface TeamProfile {
     logoUrl?: string | null;
     profileStatus: 'draft' | 'published';
     profileVersion: number;
+    mapLocation?: TeamMapLocation | null;
 }
 export interface TeamProfileView {
     team: TeamProfile;
@@ -98,6 +100,17 @@ export class TeamWorkspaceApi {
     }
     profile(c: number, t: number) {
         return this.http.get<TeamProfileView>(this.teamUrl(c, t));
+    }
+    updateMap(
+        c: number,
+        t: number,
+        location: TeamMapLocation | null,
+        expectedVersion: number,
+    ) {
+        return this.http.patch<TeamProfileView>(
+            `${this.teamUrl(c, t)}/map-location`,
+            { location, expectedVersion },
+        );
     }
     update(
         c: number,

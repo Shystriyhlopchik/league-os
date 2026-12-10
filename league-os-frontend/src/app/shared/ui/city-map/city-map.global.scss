@@ -1,0 +1,76 @@
+app-city-map {
+    .league-map-marker {
+        position: relative;
+        display: grid;
+        place-items: center;
+        box-sizing: border-box;
+        width: 46px;
+        height: 46px;
+        border: 2px solid #87978b;
+        border-radius: 50%;
+        background: #172021;
+        color: #f0f1e9;
+        font: 700 12px var(--brand-body-font);
+        cursor: pointer;
+        padding: 7px;
+        box-shadow: 0 3px 12px #0006;
+    }
+    .league-map-marker img {
+        position: absolute;
+        inset: 5px;
+        width: 32px;
+        height: 32px;
+        object-fit: contain;
+        background: #172021;
+        border-radius: 50%;
+    }
+    .league-map-marker:hover,
+    .league-map-marker:focus-visible {
+        border-color: #d6ff3f;
+        z-index: 2;
+    }
+    .league-map-marker--selected {
+        border-color: #d6ff3f;
+        box-shadow: 0 0 0 5px #d6ff3f35;
+        z-index: 3;
+    }
+    .league-map-marker--cluster {
+        background: #d6ff3f;
+        color: #172021;
+        border-color: #172021;
+        font-size: 17px;
+    }
+    .maplibregl-popup-content {
+        background: #202625;
+        color: #f0f1e9;
+        border: 1px solid #63705e;
+        padding: 22px 12px 12px;
+    }
+    .maplibregl-popup-tip {
+        border-top-color: #202625;
+    }
+    .maplibregl-popup-close-button {
+        color: #f0f1e9;
+        font-size: 22px;
+        min-width: 32px;
+        min-height: 28px;
+    }
+    .league-map-cluster-list {
+        display: grid;
+        gap: 6px;
+        max-height: 240px;
+        overflow: auto;
+    }
+    .league-map-cluster-list button {
+        color: #f0f1e9;
+        background: #172021;
+        border: 1px solid #63705e;
+        padding: 10px 12px;
+        min-height: 40px;
+        text-align: left;
+        cursor: pointer;
+    }
+    .league-map-cluster-list button:hover {
+        border-color: #d6ff3f;
+    }
+}

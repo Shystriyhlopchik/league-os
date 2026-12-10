@@ -10,9 +10,7 @@
                 Топ-<span>5</span> игроков<span>.</span>
             </h2>
         </div>
-        <a routerLink="/players"
-            >Весь рейтинг <span aria-hidden="true" appArrowUpRight></span
-        ></a>
+        <a routerLink="/players">Весь рейтинг</a>
     </header>
 
     @if (isLoading()) {
@@ -96,10 +94,9 @@
                                 }
                             </p>
                             <h3>{{ player.name }}</h3>
-                            <a [routerLink]="['/team', player.team.id]"
-                                >{{ player.team.name }}
-                                <span aria-hidden="true" appArrowUpRight></span
-                            ></a>
+                            <a [routerLink]="['/team', player.team.id]">{{
+                                player.team.name
+                            }}</a>
                         </div>
                     </div>
                     <dl class="player-spotlight__stats">
@@ -194,13 +191,8 @@
                                 >
                                 <span class="top-player__ovr"
                                     ><strong>{{ player.ratings.ovr }}</strong
-                                    ><span class="sr-only"> OVR</span
-                                    ><span
-                                        class="top-player__arrow"
-                                        aria-hidden="true"
-                                        appArrowUpRight
-                                    ></span
-                                ></span>
+                                    ><span class="sr-only"> OVR</span></span
+                                >
                             </button>
                         </li>
                     }

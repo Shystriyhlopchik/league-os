@@ -305,17 +305,8 @@
 .top-player__ovr > strong {
     font: 500 34px/1 var(--brand-display-font);
 }
-.top-player__arrow {
-    color: var(--brand-accent);
-    font-size: 20px;
-}
 .top-player--active
-    :is(
-        .top-player__place,
-        .top-player__identity > span,
-        .top-player__plus,
-        .top-player__arrow
-    ) {
+    :is(.top-player__place, .top-player__identity > span, .top-player__plus) {
     color: #35441f;
 }
 .top-players__note {

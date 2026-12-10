@@ -1,4 +1,3 @@
-import { ArrowUpRightComponent } from '../../shared/ui/arrow-up-right/arrow-up-right.component';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -17,7 +16,7 @@ import { VideoPlayerComponent } from '../../entities/video/video-player.componen
 @Component({
     selector: 'app-videos',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ArrowUpRightComponent, DatePipe, DialogModule],
+    imports: [DatePipe, DialogModule],
     templateUrl: './videos.component.html',
     styleUrl: './videos.component.scss',
 })

@@ -5,8 +5,20 @@ import { TournamentTeamEntity } from '../../tournament-teams/entities/tournament
 import { MatchEventEntity } from '../../match-events/entities/match-event.entity';
 import { StandingEntity } from '../../standings/entities/standing.entity';
 
+export interface TeamMapLocation {
+  latitude: number;
+  longitude: number;
+  district: string;
+  label: string;
+  kind: 'origin' | 'training';
+  photoUrl?: string | null;
+}
+
 @Entity('teams')
 export class TeamEntity extends BaseEntity {
+  @Column({ name: 'map_location', type: 'jsonb', nullable: true })
+  mapLocation: TeamMapLocation | null;
+
   @Column({ name: 'profile_status', default: 'published' })
   profileStatus: string;
 

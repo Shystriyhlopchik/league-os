@@ -10,6 +10,7 @@ import { AuthModule } from '../auth/auth.module';
 import { TeamWorkspaceController } from './team-workspace.controller';
 import { TeamWorkspaceService } from './team-workspace.service';
 import { TeamPublicService } from './team-public.service';
+import { TeamMapService } from './team-map.service';
 import {
   TeamManagerEntity,
   TeamAccessRequestEntity,
@@ -30,7 +31,7 @@ import {
     AuthModule,
   ],
   controllers: [TeamsController, TeamWorkspaceController],
-  providers: [TeamsService, TeamWorkspaceService, TeamPublicService],
+  providers: [TeamsService, TeamWorkspaceService, TeamPublicService, TeamMapService],
   exports: [TeamsService],
 })
 export class TeamsModule {}

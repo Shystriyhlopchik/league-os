@@ -17,6 +17,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { CommunityActor } from '../communities/communities.service';
 import { TeamWorkspaceService } from './team-workspace.service';
+import { UpdateTeamMapDto } from './dto/team-map.dto';
 import {
   RequestTeamAccessDto,
   ReviewTeamAccessDto,
@@ -75,6 +76,14 @@ export class TeamWorkspaceController {
     @Req() req: Request,
   ) {
     return this.service.update(c, t, dto, req.user);
+  }
+  @Patch('communities/:communityId/teams/:teamId/map-location') updateMapLocation(
+    @Param('communityId', ParseIntPipe) c: number,
+    @Param('teamId', ParseIntPipe) t: number,
+    @Body() dto: UpdateTeamMapDto,
+    @Req() req: Request,
+  ) {
+    return this.service.updateMapLocation(c, t, dto, req.user);
   }
   @Post('communities/:communityId/teams/:teamId/publish') publish(
     @Param('communityId', ParseIntPipe) c: number,
