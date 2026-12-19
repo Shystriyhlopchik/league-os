@@ -1,174 +1,217 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { TabGroupItem } from '../../../../shared/ui/tab-group/model/tab-group.types';
-import { MatchViewProtocolStore } from '../../model/match-view-protocol.store';
+import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import {
+    Component,
+    computed,
+    DestroyRef,
+    effect,
+    ElementRef,
+    inject,
+    signal,
+    viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { MatchProtocolEvent } from '../../../../entities/match/model/match-protocol.types';
-import { TabGroupComponent } from '../../../../shared/ui/tab-group/tab-group.component';
-import { MatchScoreboardComponent } from '../../../../entities/match/ui/match-scoreboard/match-scoreboard.component';
-import { mapProtocolMatchToScoreboardVm } from '../../../../entities/match/model/match-scoreboard.mapper';
+import { matchRoundLabel } from '../../../../entities/match/model/match-round-label';
+import {
+    MatchProtocolPlayer,
+    MatchProtocolTeam,
+} from '../../../../entities/match/model/match-protocol.types';
+import { cardTier } from '../../../../entities/player-card/model/card-tier';
+import { MatchViewProtocolStore } from '../../model/match-view-protocol.store';
+import {
+    arrangeMarkers,
+    eventIcon,
+    eventTime,
+    eventTitle,
+    Moment,
+    protocolTimeline,
+} from '../../model/protocol-timeline';
 
-type MatchProtocolTab = 'events' | 'rosters';
-type MatchEventVisual =
-    | 'ball'
-    | 'yellow-card'
-    | 'red-card'
-    | 'double-card'
-    | 'start'
-    | 'pause'
-    | 'finish'
-    | 'default';
+const positions: Record<string, string> = {
+    goalkeeper: 'Вратарь',
+    defender: 'Защитник',
+    winger: 'Вингер',
+    midfielder: 'Полузащитник',
+    forward: 'Нападающий',
+};
 
 @Component({
     selector: 'app-match-view-protocol-page',
-    imports: [TabGroupComponent, RouterLink, MatchScoreboardComponent],
+    providers: [MatchViewProtocolStore],
+    imports: [DatePipe, NgTemplateOutlet, RouterLink],
     templateUrl: './match-view-protocol-page.component.html',
-    styleUrl: './match-view-protocol-page.component.scss',
+    styleUrls: ['./match-view-protocol-page.component.scss', './timeline.scss'],
 })
 export class MatchViewProtocolPageComponent {
     private readonly route = inject(ActivatedRoute);
-
     readonly store = inject(MatchViewProtocolStore);
-
-    readonly activeTab = signal<MatchProtocolTab>('events');
-
-    readonly scoreboardVm = computed(() => {
+    readonly title = eventTitle;
+    readonly time = eventTime;
+    readonly icon = eventIcon;
+    readonly round = matchRoundLabel;
+    readonly statuses = {
+        scheduled: 'Матч запланирован',
+        live: 'Матч идёт',
+        finished: 'Матч завершён',
+        cancelled: 'Матч отменён',
+    };
+    readonly mobile = signal(false);
+    readonly chosenSide = signal<number | null>(null);
+    readonly activeSide = computed(
+        () =>
+            this.chosenSide() ??
+            (!this.store.rosters().home.length &&
+            this.store.rosters().away.length
+                ? 1
+                : 0),
+    );
+    private readonly tab = signal<'events' | 'rosters' | null>(null);
+    readonly activeTab = computed(
+        () =>
+            this.tab() ??
+            (!this.store.events().length && this.store.players().size
+                ? 'rosters'
+                : 'events'),
+    );
+    readonly teams = computed(() => {
         const match = this.store.match();
-
-        if (!match) {
-            return null;
-        }
-
-        return mapProtocolMatchToScoreboardVm(match);
+        if (!match) return [];
+        const cards = this.store.ratings()?.cards;
+        return [match.homeTeam, match.awayTeam].map((team, index) => ({
+            team,
+            players: (index
+                ? this.store.rosters().away
+                : this.store.rosters().home
+            ).map((player) => {
+                const card = cards?.get(player.id);
+                const ovr = card?.ratings.ovr ?? null;
+                return {
+                    player,
+                    ovr,
+                    tier: ovr == null ? 'none' : cardTier(ovr),
+                    position:
+                        positions[player.position ?? ''] ||
+                        card?.positionName ||
+                        'Амплуа не указано',
+                };
+            }),
+        }));
     });
 
-    readonly tabs: TabGroupItem<MatchProtocolTab>[] = [
-        {
-            label: 'События',
-            value: 'events',
-        },
-        {
-            label: 'Состав',
-            value: 'rosters',
-        },
-    ];
+    readonly timeline = computed(() =>
+        protocolTimeline(
+            this.store.events(),
+            this.store.match()?.awayTeam.id ?? -1,
+            this.store.match()?.durationMinutes,
+        ),
+    );
+    private readonly rail = viewChild<ElementRef<HTMLElement>>('rail');
+    private readonly railWidth = signal(260);
+    readonly layout = computed(() =>
+        arrangeMarkers(this.timeline().moments, this.railWidth()),
+    );
+    readonly selected = signal<Moment | null>(null);
+    readonly playing = signal(false);
+    readonly progress = computed(() => {
+        if (this.selected()) return this.selected()!.percent;
+        if (this.store.match()?.status === 'finished') return 100;
+        return this.timeline().moments.at(-1)?.percent ?? 0;
+    });
+    private timer?: ReturnType<typeof setInterval>;
 
     constructor() {
-        const matchId = this.route.snapshot.paramMap.get('matchId');
-
-        if (matchId) {
-            this.store.load(matchId);
+        effect((onCleanup) => {
+            const rail = this.rail()?.nativeElement;
+            if (!rail || typeof ResizeObserver === 'undefined') return;
+            const observer = new ResizeObserver((entries) =>
+                this.railWidth.set(entries[0].contentRect.width),
+            );
+            observer.observe(rail);
+            onCleanup(() => observer.disconnect());
+        });
+        const viewport =
+            inject(DOCUMENT).defaultView?.matchMedia('(max-width: 780px)');
+        if (viewport) {
+            const updateLayout = () => {
+                this.mobile.set(viewport.matches);
+                if (viewport.matches && this.selected())
+                    this.selectTab('events');
+            };
+            updateLayout();
+            viewport.addEventListener('change', updateLayout);
+            inject(DestroyRef).onDestroy(() =>
+                viewport.removeEventListener('change', updateLayout),
+            );
         }
+        this.route.paramMap
+            .pipe(takeUntilDestroyed())
+            .subscribe(() => this.reload());
+        inject(DestroyRef).onDestroy(() => this.stop());
     }
 
-    selectTab(tab: MatchProtocolTab): void {
-        this.activeTab.set(tab);
+    reload() {
+        this.chosenSide.set(null);
+        this.selectTab(null);
+        this.store.load(this.route.snapshot.paramMap.get('matchId')!);
     }
 
-    getEventTitle(event: MatchProtocolEvent): string {
-        switch (event.type) {
-            case 'goal':
-                return 'Гол';
-
-            case 'own_goal':
-                return 'Автогол';
-
-            case 'yellow_card':
-                return 'Жёлтая карточка';
-
-            case 'red_card':
-                return 'Красная карточка';
-
-            case 'red_ball':
-                return 'Красный мяч';
-
-            case 'second_yellow':
-            case 'second_yellow_card':
-                return 'Вторая жёлтая карточка';
-
-            case 'penalty':
-                return 'Пенальти';
-
-            case 'goal_cancelled':
-                return 'Гол отменён';
-
-            case 'match_started':
-                return 'Матч начался';
-
-            case 'match_paused':
-                return 'Матч приостановлен';
-
-            case 'half_finished':
-                return 'Тайм завершён';
-
-            case 'match_finished':
-                return 'Матч завершён';
-
-            default:
-                return event.description || 'Событие матча';
-        }
+    selectTab(tab: 'events' | 'rosters' | null) {
+        this.stop();
+        this.tab.set(tab);
+        this.selected.set(null);
     }
 
-    getPlayerName(player: MatchProtocolEvent['player']): string {
-        if (!player) {
-            return '';
-        }
+    selectMoment(moment: Moment) {
+        const toggle = this.selected()?.id === moment.id;
+        this.selectTab('events');
+        if (!toggle) this.selected.set(moment);
+    }
 
+    toggleReplay() {
+        if (this.playing()) return this.stop();
+        const moments = this.timeline().moments;
+        if (!moments.length) return;
+        this.tab.set('events');
+        let index = moments.findIndex(
+            (moment) => moment.id === this.selected()?.id,
+        );
+        if (index < 0 || index === moments.length - 1) index = 0;
+        this.playing.set(true);
+        this.selected.set(moments[index]);
+        this.timer = setInterval(() => {
+            if (++index >= moments.length) {
+                this.stop();
+                this.selected.set(null);
+            } else this.selected.set(moments[index]);
+        }, 2600);
+    }
+
+    private stop() {
+        clearInterval(this.timer);
+        this.playing.set(false);
+    }
+
+    name(player: MatchProtocolPlayer) {
         return [player.lastName, player.firstName, player.middleName]
             .filter(Boolean)
             .join(' ');
     }
 
-    getEventVisual(event: MatchProtocolEvent): MatchEventVisual {
-        switch (event.type) {
-            case 'goal':
-            case 'own_goal':
-            case 'penalty':
-            case 'goal_cancelled':
-            case 'red_ball':
-                return 'ball';
-            case 'yellow_card':
-                return 'yellow-card';
-            case 'red_card':
-                return 'red-card';
-            case 'second_yellow':
-            case 'second_yellow_card':
-                return 'double-card';
-            case 'match_started':
-                return 'start';
-            case 'match_paused':
-                return 'pause';
-            case 'half_finished':
-            case 'match_finished':
-                return 'finish';
-            default:
-                return 'default';
-        }
+    photo(id: number) {
+        return this.image(
+            this.store.players().get(id)?.photoUrl ||
+                this.store.ratings()?.cards.get(id)?.photoUrl,
+        );
     }
 
-    getMatchStatusLabel(): string {
-        switch (this.store.match()?.status) {
-            case 'scheduled':
-                return 'Матч запланирован';
-            case 'live':
-                return 'Матч идёт';
-            case 'finished':
-                return 'Матч завершён';
-            case 'cancelled':
-                return 'Матч отменён';
-            default:
-                return '';
-        }
+    image(path?: string | null) {
+        return path && !/^(?:https?:\/\/|\/)/i.test(path) ? '/' + path : path;
     }
 
-    getEventTime(event: MatchProtocolEvent): string {
-        if (event.minute === null || event.minute === undefined) {
-            return '—';
-        }
-
-        if (event.addedMinute) {
-            return `${event.minute}+${event.addedMinute}'`;
-        }
-
-        return `${event.minute}'`;
+    initials(team: MatchProtocolTeam) {
+        const words = team.name.trim().split(/\s+/);
+        return (
+            words.length > 1 ? words[0][0] + words[1][0] : team.name.slice(0, 2)
+        ).toUpperCase();
     }
 }

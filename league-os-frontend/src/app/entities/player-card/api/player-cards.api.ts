@@ -11,9 +11,11 @@ export class PlayerCardsApi {
 
     getTournamentCards(
         tournamentId: number,
+        options?: { previousIfEmpty?: boolean },
     ): Observable<TournamentPlayerCards> {
         return this.http.get<TournamentPlayerCards>(
             `${environment.apiUrl}/players/cards/tournament/${tournamentId}`,
+            { params: options?.previousIfEmpty ? { previousIfEmpty: true } : {} },
         );
     }
 }

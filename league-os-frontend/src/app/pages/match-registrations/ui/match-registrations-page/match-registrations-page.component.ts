@@ -1,54 +1,63 @@
-import { DatePipe } from '@angular/common';
-import { Component, inject, OnInit } from '@angular/core';
-import { finalize } from 'rxjs';
-import { Router } from '@angular/router';
-
-import { InfoCardComponent } from '../../../../shared/ui/info-card/info-card.component';
-import { PageHeaderComponent } from '../../../../shared/ui/page-header/page-header.component';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { RouterLink, RouterOutlet } from '@angular/router';
 import { MatchRegistrationsStore } from '../../model/match-registrations.store';
-import { SessionStore } from '../../../../entities/user/model/session.store';
 import {
-    MatchServiceMatch,
-    MatchServiceTeam,
-} from '../../../../entities/match-service/model/match-service.types';
+    BoardFilter,
+    fits,
+    groupRosters,
+    statuses,
+} from '../../model/registration-board';
+import { RosterProgressComponent } from '../roster-progress/roster-progress.component';
 
+const filters: { id: BoardFilter; label: string }[] = [
+    { id: 'all', label: 'Все заявки' },
+    { id: 'action', label: 'Нужны действия' },
+    { id: 'submitted', label: 'У судьи' },
+    { id: 'approved', label: 'Утверждены' },
+];
 @Component({
     selector: 'app-match-registrations-page',
-    imports: [InfoCardComponent, PageHeaderComponent, DatePipe],
+    imports: [
+        DatePipe,
+        RouterLink,
+        RouterOutlet,
+        NgTemplateOutlet,
+        RosterProgressComponent,
+    ],
     templateUrl: './match-registrations-page.component.html',
-    styleUrl:
-        '../../../match-service/ui/match-service-page/match-service-page.component.scss',
+    styleUrl: './match-registrations-page.component.scss',
     providers: [MatchRegistrationsStore],
 })
 export class MatchRegistrationsPageComponent implements OnInit {
-    private readonly router = inject(Router);
-    private readonly sessionStore = inject(SessionStore);
-
     readonly store = inject(MatchRegistrationsStore);
+    readonly statuses = statuses;
+    readonly statusLabel = (status: keyof typeof statuses) =>
+        statuses[status].label;
+    readonly filter = signal<BoardFilter>('all');
+    readonly teamId = signal(0);
+    readonly teams = computed(() => [
+        ...new Map(this.store.rows().map((r) => [r.team.id, r.team])).values(),
+    ]);
+    readonly rows = computed(() =>
+        this.store
+            .rows()
+            .filter((row) => !this.teamId() || row.team.id === this.teamId()),
+    );
+    readonly filters = computed(() =>
+        filters.map((f) => ({
+            ...f,
+            count: this.rows().filter((row) => fits(row, f.id)).length,
+        })),
+    );
+    readonly groups = computed(() => groupRosters(this.rows(), this.filter()));
+    readonly first = computed(() => this.groups()[0]?.sides[0]);
 
     ngOnInit(): void {
-        this.sessionStore
-            .refreshUser()
-            .pipe(finalize(() => this.store.loadMatches()))
-            .subscribe({ error: () => {} });
+        this.store.loadMatches();
     }
-
-    goBack(): void {
-        this.router.navigate(['/dashboard']);
-    }
-
-    getManageableTeams(match: MatchServiceMatch): MatchServiceTeam[] {
-        return [match.homeTeam, match.awayTeam].filter((team) =>
-            this.sessionStore.canManageTeam(team.id, match.communityId),
-        );
-    }
-
-    openRegistration(matchId: number, teamId: number): void {
-        this.router.navigate([
-            '/dashboard/match-registrations',
-            matchId,
-            'teams',
-            teamId,
-        ]);
+    reset() {
+        this.teamId.set(0);
+        this.filter.set('all');
     }
 }

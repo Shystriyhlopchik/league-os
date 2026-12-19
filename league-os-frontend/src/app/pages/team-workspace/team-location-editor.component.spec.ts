@@ -1,3 +1,4 @@
+import { NotificationService } from '../../shared/ui/notification';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TestBed } from '@angular/core/testing';
@@ -62,7 +63,7 @@ describe('Confirmed public team location editor', () => {
             3,
         );
         expect(saved).toHaveBeenCalled();
-        expect(component.notice()).toContain('подтверждено');
+        expect(TestBed.inject(NotificationService).visible().at(-1)?.title).toContain('подтверждено');
     });
     it('retains the unsaved point and shows a server error on a stale version', async () => {
         const { component, api } = await setup();

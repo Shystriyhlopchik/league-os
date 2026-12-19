@@ -1,3 +1,4 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     ActivatedRoute,
@@ -211,7 +212,7 @@ describe('Batch calendar editor', () => {
                 reason: 'Новое время аренды',
             }),
         );
-        expect(component.notice()).toContain('Календарь сохранён');
+        expect(TestBed.inject(NotificationService).visible().at(-1)?.title).toContain('Календарь сохранён');
         expect(component.changed().length).toBe(0);
     });
     it('keeps drafts and highlights all server conflicts', async () => {
@@ -280,7 +281,7 @@ describe('Batch calendar editor', () => {
         await component.preview();
         api.calendar.and.returnValue(throwError(() => new Error('refresh')));
         await component.save();
-        expect(component.notice()).toContain('Календарь сохранён');
+        expect(TestBed.inject(NotificationService).visible().at(-1)?.title).toContain('Календарь сохранён');
         expect(component.error()).toContain('список не обновился');
         expect(component.needsRefresh()).toBeTrue();
         component.editField(calendar.matches[0], 'time', '23:00');
@@ -320,11 +321,11 @@ describe('Batch calendar editor', () => {
     });
     it('does not lose the draft when leaving is cancelled', async () => {
         change();
-        spyOn(window, 'confirm').and.returnValue(false);
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(false);
         await component.switchTournament(2);
         expect(component.tournamentId).toBe(1);
         expect(component.changed().length).toBe(1);
-        expect(component.canLeave()).toBeFalse();
+        expect(await component.canLeave()).toBeFalse();
     });
     it('retains downloaded-data candidates on revision conflicts and requires rechecking', async () => {
         change();

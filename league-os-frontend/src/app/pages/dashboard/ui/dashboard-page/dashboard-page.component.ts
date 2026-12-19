@@ -1,154 +1,131 @@
-import { Component, computed, inject } from '@angular/core';
-import { SessionStore } from '../../../../entities/user/model/session.store';
-import { DashboardAction } from '../../model/dashboard-action.model';
-import { Router, RouterLink } from '@angular/router';
-import { UserRole } from '../../../../entities/user/model/user-role.type';
-import { InfoCardComponent } from '../../../../shared/ui/info-card/info-card.component';
-import { FeatureFlagsApi } from '../../../../shared/api/feature-flags.api';
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+import { SessionStore } from '../../../../entities/user/model/session.store';
+import { FeatureFlagsApi } from '../../../../shared/api/feature-flags.api';
+import {
+    DashboardAccess,
+    DashboardAction,
+    dashboardActions,
+    dashboardModes,
+} from '../../model/dashboard-action.model';
+import { DashboardPreferences } from '../../model/dashboard-preferences.service';
+import { DashboardIconComponent } from './dashboard-icon.component';
+import { DashboardSearchComponent } from './dashboard-search.component';
 
 @Component({
     selector: 'app-dashboard-page',
-    imports: [RouterLink, InfoCardComponent],
+    imports: [RouterLink, DatePipe, DashboardIconComponent, DashboardSearchComponent],
     templateUrl: './dashboard-page.component.html',
     styleUrl: './dashboard-page.component.scss',
 })
 export class DashboardPageComponent {
-    private readonly sessionStore = inject(SessionStore);
+    private readonly session = inject(SessionStore);
     private readonly router = inject(Router);
-    private readonly featureFlagsApi = inject(FeatureFlagsApi);
-
-    readonly user = this.sessionStore.user;
-    readonly canReviewPlayerProfiles =
-        this.sessionStore.canManageCommunityTournaments;
-
-    readonly actions: DashboardAction[] = [
-        {
-            title: 'Управление календарём',
-            description:
-                'Изменение дат, площадок и переносы матчей по ходу турнира',
-            route: '/dashboard/calendar',
-            roles: [UserRole.Admin, UserRole.SuperAdmin],
-            variant: '#D6FF3F',
-            capability: 'communityTournaments',
-        },
-        {
-            title: 'Видео лиги',
-            description: 'Обложки, ролики ВК и восемь видео на главной',
-            route: '/dashboard/videos',
-            roles: [],
-            capability: 'communityVideos',
-            variant: '#D6FF3F',
-        },
-        {
-            title: 'Конструктор турниров',
-            description: 'Создание формата, этапов, групп, правил и плей-офф',
-            route: '/dashboard/tournaments/new',
-            roles: [UserRole.Admin, UserRole.SuperAdmin],
-            variant: '#72DF9C',
-            feature: 'tournamentBuilder',
-        },
-        {
-            title: 'Запуск плей-офф',
-            description:
-                'Проверка таблиц, выбор участников, формирование пар и публикация матчей',
-            route: '/dashboard/playoff-launch',
-            roles: [UserRole.Admin, UserRole.SuperAdmin],
-            variant: '#FFD91A',
-            feature: 'tournamentBuilder',
-        },
-        {
-            title: 'История прежних трансферов',
-            description:
-                'Новые переходы — в разделе заявок на турниры и составов',
-            route: '/dashboard/player-transfers',
-            roles: [UserRole.Admin, UserRole.SuperAdmin],
-            variant: '#2ECC71',
-        },
-        {
-            title: 'Назначение судей',
-            description: 'Выбор арбитров и подтверждение расписания',
-            route: '/admin/referees',
-            roles: [UserRole.Admin, UserRole.SuperAdmin],
-            variant: '#F8D100',
-        },
-        {
-            title: 'Начать обслуживание матча',
-            description: 'Протокол, события, счет и завершение игры',
-            route: '/dashboard/match-service',
-            capability: 'matchService',
-            roles: [UserRole.Referee, UserRole.Admin, UserRole.SuperAdmin],
-            variant: '#F04E55',
-        },
-        {
-            title: 'Ввод результата матча вручную',
-            description: 'Ручное внесение счёта и событий матча',
-            route: '/dashboard/match-results',
-            capability: 'matchService',
-            roles: [UserRole.Referee, UserRole.Admin, UserRole.SuperAdmin],
-            variant: '#F04E55',
-        },
-        {
-            title: 'Оформление протокола на матч',
-            description:
-                'Выбор участников матча из утверждённой заявки турнира',
-            route: '/dashboard/match-registrations',
-            roles: [],
-            capability: 'teamMatchRosters',
-            variant: '#2ECC71',
-        },
-        {
-            title: 'Написать новость',
-            description: 'Создание, редактирование и публикация новостей сайта',
-            route: '/dashboard/new-news',
-            capability: 'communityNews',
-            roles: [UserRole.Admin, UserRole.SuperAdmin],
-            variant: '#2ECC71',
-        },
-        {
-            title: 'Редактирование протокола',
-            description: 'Редактирование уже подписанных протоколов',
-            route: '/dashboard/editing-protocol',
-            roles: [UserRole.Admin, UserRole.SuperAdmin],
-            variant: '#2ECC71',
-        },
-    ];
-
-    readonly featureFlags = toSignal(this.featureFlagsApi.get(), {
-        initialValue: {
-            tournamentBuilder: false,
-            multiStagePublicView: false,
-        },
+    readonly preferences = inject(DashboardPreferences);
+    readonly user = this.session.user;
+    readonly initialized = this.session.isInitialized;
+    private readonly flags = toSignal(inject(FeatureFlagsApi).get());
+    readonly modes = computed(() => {
+        const user = this.user();
+        return user ? dashboardModes(user) : [];
     });
-
+    readonly mode = computed(
+        () =>
+            this.modes().find((m) => m.name === this.preferences.data().mode) ??
+            this.modes()[0],
+    );
     readonly availableActions = computed(() => {
-        return this.actions.filter(
-            (action) =>
-                (action.capability === 'matchService'
-                    ? this.sessionStore.hasAnyRole(
-                          'super_admin',
-                          'admin',
-                          'referee',
-                      ) || this.sessionStore.canManageCommunityTournaments()
-                    : action.capability === 'teamMatchRosters'
-                      ? this.sessionStore.canPrepareMatchProtocol()
-                      : action.capability === 'communityTournaments'
-                        ? this.sessionStore.canManageCommunityTournaments()
-                        : action.capability === 'communityNews'
-                          ? this.sessionStore.canManageCommunityNews()
-                          : action.capability === 'communityVideos'
-                            ? this.sessionStore.canManageCommunityVideos()
-                            : action.feature === 'tournamentBuilder'
-                              ? this.sessionStore.canManageCommunityTournaments()
-                              : this.sessionStore.hasAnyRole(
-                                    ...action.roles,
-                                )) &&
-                (!action.feature || this.featureFlags()[action.feature]),
-        );
+        if (!this.user()) return [];
+        const league = this.session.canManageCommunityTournaments();
+        const admin = this.session.hasAnyRole('admin', 'super_admin');
+        const access: DashboardAccess = {
+            common: true,
+            league,
+            admin,
+            builder: league && !!this.flags()?.tournamentBuilder,
+            matches: admin || league || this.session.hasRole('referee'),
+            roster: this.session.canPrepareMatchProtocol(),
+            news: this.session.canManageCommunityNews(),
+            videos: this.session.canManageCommunityVideos(),
+        };
+        return dashboardActions.filter((a) => access[a.access]);
+    });
+    readonly groups = computed(() => {
+        const groups = new Map<string, DashboardAction[]>();
+        for (const action of this.availableActions()) {
+            const links = groups.get(action.group) ?? [];
+            links.push(action);
+            groups.set(action.group, links);
+        }
+        return Array.from(groups, ([name, links]) => ({ name, links }));
     });
 
-    logout(): void {
-        this.sessionStore.logout();
-        this.router.navigate(['/']);
+    readonly limit = 4;
+    readonly draft = signal<string[]>([]);
+    readonly expanded = signal(false);
+    readonly history = computed(() => this.preferences.history(this.availableActions()));
+    readonly recent = computed(() =>
+        this.expanded() ? this.history() : this.history().slice(0, 3),
+    );
+    readonly favorites = computed(() => {
+        const mode = this.mode();
+        if (!mode) return [];
+        const saved = this.preferences.data().favorites?.[mode.name];
+        if (Array.isArray(saved)) {
+            const valid = this.byRoutes(saved);
+            if (valid.length) return valid;
+        }
+        return this.byRoutes(mode.defaults);
+    });
+    readonly examples = computed(() => {
+        const priorities = [
+            '/dashboard/match-results',
+            '/dashboard/match-registrations',
+            '/dashboard/player-profiles',
+            '/dashboard/videos',
+            '/dashboard/tournament-applications',
+            '/dashboard/my-teams',
+            '/team',
+            '/players',
+            '/matches',
+        ];
+        return this.byRoutes(
+            priorities.filter((route) => !this.favorites().some((a) => a.route === route)),
+        ).slice(0, 2);
+    });
+
+    private byRoutes(routes: string[]) {
+        const available = this.availableActions();
+        return [...new Set(routes)]
+            .flatMap((route) => available.filter((a) => a.route === route))
+            .slice(0, this.limit);
+    }
+
+    customize(dialog: HTMLDialogElement) {
+        this.draft.set(this.favorites().map((a) => a.route));
+        dialog.showModal();
+    }
+
+    toggle(route: string) {
+        this.draft.update((routes) =>
+            routes.includes(route)
+                ? routes.filter((r) => r !== route)
+                : [...routes, route].slice(0, this.limit),
+        );
+    }
+
+    save(dialog: HTMLDialogElement, reset = false) {
+        const favorites = { ...this.preferences.data().favorites };
+        if (reset) delete favorites[this.mode().name];
+        else favorites[this.mode().name] = this.byRoutes(this.draft()).map((a) => a.route);
+        this.preferences.update({ favorites });
+        dialog.close();
+    }
+
+    logout() {
+        this.session.logout();
+        void this.router.navigate(['/']);
     }
 }

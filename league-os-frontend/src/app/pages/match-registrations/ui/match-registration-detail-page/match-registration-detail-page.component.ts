@@ -1,3 +1,4 @@
+import { ConfirmDialogService } from '../../../../shared/ui/notification';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
@@ -15,6 +16,7 @@ import { MatchRegistrationDetailStore } from '../../model/match-registration-det
     providers: [MatchRegistrationDetailStore],
 })
 export class MatchRegistrationDetailPageComponent implements OnInit {
+    private readonly confirmation = inject(ConfirmDialogService);
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
 
@@ -89,12 +91,13 @@ export class MatchRegistrationDetailPageComponent implements OnInit {
             this.reviewReason.trim(),
         );
     }
-    returnToTeam() {
+    async returnToTeam() {
         if (
             this.store.isDirty() &&
-            !window.confirm(
-                'Несохранённые изменения судьи будут отменены. Вернуть команде сохранённый состав?',
-            )
+            !(await this.confirmation.confirm(
+                 'Несохранённые изменения судьи будут отменены. Вернуть команде сохранённый состав?',
+                 'Вернуть команде', true,
+             ))
         )
             return;
         this.store.returnToTeam(this.matchId, this.teamId, this.reviewReason);

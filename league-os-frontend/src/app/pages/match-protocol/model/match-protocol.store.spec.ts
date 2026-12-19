@@ -1,3 +1,4 @@
+import { ConfirmDialogService } from '../../../shared/ui/notification';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
@@ -245,7 +246,7 @@ describe('Persistent match protocol journal', () => {
         await settle();
         expect(saved).toEqual(original);
         await store.compareWithServer();
-        spyOn(window, 'confirm').and.returnValue(true);
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(true);
         const backup = spyOn(store, 'exportJournal');
         await store.useServerVersion();
         expect(backup).toHaveBeenCalled();

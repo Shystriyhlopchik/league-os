@@ -1,4 +1,6 @@
 import { MatchStatus } from '../matches/enums/match-status.enum';
+import { MatchResolutionType } from '../matches/enums/match-resolution-type.enum';
+import { MatchEventType } from '../match-events/enums/match-event-type.enum';
 import { MatchServiceService } from './match-service.service';
 
 describe('MatchServiceService match listings', () => {
@@ -8,8 +10,9 @@ describe('MatchServiceService match listings', () => {
       findOne: jest.fn(),
     };
     const matchRosterRepository = {
-      find: jest.fn(),
+      find: jest.fn().mockResolvedValue([]),
     };
+    const matchEventRepository = { find: jest.fn().mockResolvedValue([]) };
     const dataSource = {
       manager: {},
     };
@@ -21,7 +24,7 @@ describe('MatchServiceService match listings', () => {
       matchRosterRepository as never,
       {} as never,
       {} as never,
-      {} as never,
+      matchEventRepository as never,
       {} as never,
       {} as never,
       {} as never,
@@ -35,14 +38,15 @@ describe('MatchServiceService match listings', () => {
       {} as never,
     );
 
-    return { service, matchRepository, matchRosterRepository };
+    return { service, matchRepository, matchRosterRepository, matchEventRepository };
   };
 
   const resolvedMatch = {
     id: 10,
     tournamentId: 1,
+    tournament: { name: 'Лига' },
     round: 'Полуфинал 1',
-    matchDatetime: new Date('2026-09-10T18:00:00Z'),
+    matchDatetime: new Date('2026-09-10T18:00:00'),
     status: MatchStatus.SCHEDULED,
     homeScore: 0,
     awayScore: 0,
@@ -95,6 +99,64 @@ describe('MatchServiceService match listings', () => {
     listingOptions.forEach(expectResolvedParticipantsFilter);
   });
 
+  it('summarizes drafts without mixing events or approvals across matches', async () => {
+    const { service, matchRepository, matchRosterRepository, matchEventRepository } = buildService();
+    matchRepository.find.mockResolvedValue([resolvedMatch, { ...resolvedMatch, id: 11 }]);
+    matchRosterRepository.find.mockResolvedValue([
+      { matchId: 10, teamId: 4 }, { matchId: 10, teamId: 9 }, { matchId: 11, teamId: 9 },
+    ]);
+    matchEventRepository.find.mockResolvedValue([
+      { matchId: 10, teamId: 4, eventType: MatchEventType.OWN_GOAL },
+      { matchId: 10, teamId: 4, eventType: MatchEventType.GOAL, goalValue: 2 },
+      { matchId: 10, teamId: 9, eventType: MatchEventType.YELLOW_CARD },
+    ]);
+    const [draft, pending] = await service.findOverdueMatches();
+    expect(draft.tournamentName).toBe('Лига');
+    expect(draft.protocol).toEqual({ approvedRosters: 2, eventCount: 3, homeScore: 2, awayScore: 1 });
+    expect(pending.protocol).toEqual({ approvedRosters: 1, eventCount: 0, homeScore: 0, awayScore: 0 });
+    expect(matchEventRepository.find).toHaveBeenCalledTimes(1);
+    expect(matchEventRepository.find.mock.calls[0][0].where.isCancelled).toBe(false);
+    expect(matchRosterRepository.find.mock.calls[0][0].where.isApproved).toBe(true);
+  });
+
+  it('lists finished protocols with official scores and separate penalty scores', async () => {
+    const { service, matchRepository, matchEventRepository } = buildService();
+    matchRepository.find.mockResolvedValue([
+      {
+        ...resolvedMatch,
+        status: MatchStatus.FINISHED,
+        homeTeam: { ...resolvedMatch.homeTeam, primaryColor: '#ff1122' },
+        resolutionType: MatchResolutionType.PENALTIES,
+        penaltyHomeScore: 0,
+        penaltyAwayScore: 3,
+      },
+    ]);
+
+    const [match] = await service.findFinishedMatches();
+    expect(matchRepository.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { status: MatchStatus.FINISHED },
+        order: { matchDatetime: 'DESC', id: 'DESC' },
+      }),
+    );
+    expect(match).toMatchObject({
+      tournamentName: 'Лига',
+      homeTeam: { primaryColor: '#ff1122' },
+      homeScore: 0,
+      awayScore: 0,
+      penalties: { home: 0, away: 3 },
+    });
+    expect(matchEventRepository.find).not.toHaveBeenCalled();
+  });
+
+  it('skips protocol queries for an empty list', async () => {
+    const { service, matchRepository, matchRosterRepository, matchEventRepository } = buildService();
+    matchRepository.find.mockResolvedValue([]);
+    await expect(service.findOverdueMatches()).resolves.toEqual([]);
+    expect(matchRosterRepository.find).not.toHaveBeenCalled();
+    expect(matchEventRepository.find).not.toHaveBeenCalled();
+  });
+
   it('exposes penalty shootout rules and the saved shootout separately from the match score', async () => {
     const { service, matchRepository, matchRosterRepository } = buildService();
     matchRepository.findOne.mockResolvedValue({
@@ -125,7 +187,9 @@ describe('MatchServiceService match listings', () => {
         },
       } as never);
 
-    await expect(service.getRosterCheck(10)).resolves.toEqual(
+    const check = await service.getRosterCheck(10);
+    expect(check.match.matchDatetime).toBe('2026-09-10T18:00:00');
+    expect(check).toEqual(
       expect.objectContaining({
         match: expect.objectContaining({
           homeScore: 1,

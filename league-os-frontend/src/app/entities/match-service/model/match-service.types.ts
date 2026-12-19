@@ -25,9 +25,39 @@ export interface MatchServiceMatch {
     venue?: MatchServiceVenue;
 }
 
+export interface FinishedMatch extends MatchServiceMatch {
+    tournamentName: string;
+    resolutionType?: MatchRosterCheckMatch['resolutionType'];
+    penalties?: { home: number; away: number };
+}
+
+export interface OverdueMatch extends MatchServiceMatch {
+    tournamentName: string;
+    protocol: {
+        approvedRosters: number;
+        eventCount: number;
+        homeScore: number;
+        awayScore: number;
+    };
+}
+
+export interface RegistrationSummary {
+    teamId: number;
+    status: 'new' | 'draft' | 'returned' | 'submitted' | 'approved';
+    selectedCount: number;
+    reviewComment: string | null;
+}
+
+export interface RegistrationMatch extends MatchServiceMatch {
+    minimumPlayers: number;
+    maximumPlayers: number;
+    registrations: RegistrationSummary[];
+}
+
 export interface MatchServiceTeam {
     id: number;
     name: string;
+    primaryColor?: string;
     shortName?: string;
     logoUrl?: string;
 }

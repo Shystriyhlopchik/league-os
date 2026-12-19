@@ -1,3 +1,5 @@
+import { NotificationService } from '../notification';
+import { ConfirmDialogService } from '../notification';
 import { CommonModule } from '@angular/common';
 import {
     Component,
@@ -23,6 +25,8 @@ import {
     styleUrl: './player-profile-editor.component.scss',
 })
 export class PlayerProfileEditorComponent implements OnChanges {
+    private readonly notifications = inject(NotificationService);
+    private readonly confirmation = inject(ConfirmDialogService);
     readonly communityId = input.required<number>();
     readonly playerId = input.required<number>();
     readonly teamId = input<number>();
@@ -35,7 +39,6 @@ export class PlayerProfileEditorComponent implements OnChanges {
     readonly view = signal<PlayerProfile | null>(null);
     readonly busy = signal(false);
     readonly error = signal('');
-    readonly notice = signal('');
     readonly preview = signal('');
     photo: File | null = null;
     form = {
@@ -92,13 +95,14 @@ export class PlayerProfileEditorComponent implements OnChanges {
                 this.form.birthDate !== (p.birthDate || ''))
         );
     }
-    revise(change: Pick<PlayerCorrection, 'after' | 'reason'>) {
+    async revise(change: Pick<PlayerCorrection, 'after' | 'reason'>) {
         if (this.busy() || this.view()?.pending) return;
         if (
             this.hasUnsavedChanges() &&
-            !window.confirm(
-                'Заменить введённые данные возвращённым исправлением?',
-            )
+            !(await this.confirmation.confirm(
+                 'Заменить введённые данные возвращённым исправлением?',
+                 'Заменить', true,
+             ))
         )
             return;
         this.form = {
@@ -108,17 +112,16 @@ export class PlayerProfileEditorComponent implements OnChanges {
             birthDate: change.after.birthDate || '',
             reason: change.reason,
         };
-        this.notice.set(
-            'Загружены данные возвращённого исправления. Учтите комментарий организатора и отправьте новый запрос.',
-        );
+        this.notifications.info('Загружены данные возвращённого исправления', { detail: 'Учтите комментарий организатора и отправьте новый запрос.' });
     }
-    close() {
+    async close() {
         if (
             this.busy() ||
             (this.hasUnsavedChanges() &&
-                !window.confirm(
-                    'Закрыть профиль без сохранения введённых изменений?',
-                ))
+                !(await this.confirmation.confirm(
+                     'Закрыть профиль без сохранения введённых изменений?',
+                     'Закрыть без сохранения', true,
+                 )))
         )
             return;
         this.closed.emit();
@@ -191,7 +194,7 @@ export class PlayerProfileEditorComponent implements OnChanges {
             });
             this.photo = null;
             this.clearPreview();
-            this.notice.set('Фотография обновлена. Согласование не требуется.');
+            this.notifications.success('Фотография обновлена', { detail: 'Согласование не требуется.' });
             this.changed.emit();
         });
     }
@@ -223,9 +226,7 @@ export class PlayerProfileEditorComponent implements OnChanges {
                 pending: true,
                 changes: [change, ...view.changes],
             });
-            this.notice.set(
-                'Исправление отправлено организатору. До подтверждения действуют прежние данные.',
-            );
+            this.notifications.success('Исправление отправлено организатору', { detail: 'До подтверждения действуют прежние данные.' });
         });
     }
     private async run(action: () => Promise<void>) {
@@ -233,7 +234,6 @@ export class PlayerProfileEditorComponent implements OnChanges {
         this.busy.set(true);
         this.busyChanged.emit(true);
         this.error.set('');
-        this.notice.set('');
         try {
             await action();
         } catch (e) {

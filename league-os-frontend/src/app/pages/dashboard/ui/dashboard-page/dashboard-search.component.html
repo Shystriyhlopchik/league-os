@@ -1,0 +1,70 @@
+<div class="search" role="search" (focusout)="blur($event)">
+    <div class="field">
+        <app-dashboard-icon name="search" />
+        <input
+            #field
+            type="text"
+            role="combobox"
+            autocomplete="off"
+            aria-autocomplete="list"
+            aria-label="Найти действие, команду или матч"
+            placeholder="Действие, команда или матч"
+            [attr.aria-expanded]="open()"
+            [attr.aria-controls]="open() ? 'dashboard-results' : null"
+            [attr.aria-activedescendant]="
+                open() && links().length ? 'result-' + selected() : null
+            "
+            [value]="query()"
+            (focus)="focused.set(true)"
+            (input)="change(field.value)"
+            (keydown)="keydown($event)"
+        />
+        @if (query()) {
+            <button
+                type="button"
+                aria-label="Очистить поиск"
+                (click)="change(''); field.focus()"
+            >
+                <app-dashboard-icon name="close" />
+            </button>
+        } @else {
+            <kbd>Ctrl</kbd><kbd>K</kbd>
+        }
+    </div>
+    @if (open()) {
+        <div class="dropdown">
+            <div #results id="dashboard-results" role="listbox" aria-label="Результаты поиска">
+                @for (link of links(); track link.route) {
+                    <a
+                        role="option"
+                        tabindex="-1"
+                        [id]="'result-' + $index"
+                        [attr.aria-selected]="$index === selected()"
+                        [routerLink]="link.route"
+                        [info]="link"
+                    >
+                        <app-dashboard-icon [name]="link.icon" />
+                        <span
+                            >{{ link.title }}<small>{{ link.description }}</small></span
+                        >
+                    </a>
+                }
+            </div>
+            @if (loading()) {
+                <p role="status">Ищем команды и матчи…</p>
+            } @else if (failed()) {
+                <p role="status">
+                    Часть данных недоступна. <button (click)="retry()">Повторить</button>
+                </p>
+            } @else if (!links().length) {
+                <p role="status">Ничего не найдено. Попробуйте другое название.</p>
+            }
+        </div>
+    }
+</div>
+<div class="examples">
+    <span>Например</span>
+    @for (example of examples(); track example.route) {
+        <a [routerLink]="example.route">{{ example.title }}</a>
+    }
+</div>

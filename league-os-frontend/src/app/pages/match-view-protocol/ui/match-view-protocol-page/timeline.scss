@@ -1,0 +1,226 @@
+.timeline {
+    margin-top: 16px;
+    padding: 18px 24px;
+}
+.timeline-heading,
+.legend,
+.legend span,
+.replay {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.timeline-heading {
+    justify-content: space-between;
+}
+.legend {
+    flex: 1;
+    margin-left: 10px;
+    font-size: 12px;
+    color: var(--muted);
+}
+.legend span {
+    gap: 6px;
+}
+.legend span:before {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--side);
+}
+.replay {
+    gap: 8px;
+    justify-content: center;
+    min-width: 108px;
+}
+.replay span {
+    color: var(--lime);
+    font-size: 12px;
+}
+.placeholder {
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+    margin-top: 8px;
+}
+.chart {
+    padding: calc(16px + var(--above) * 50px) 25px
+        calc(28px + var(--below) * 50px);
+}
+.rail {
+    position: relative;
+}
+.track {
+    position: absolute;
+    inset: -2px 0 auto;
+    height: 4px;
+    background: #46544e;
+    border-radius: 6px;
+    overflow: hidden;
+}
+.track div {
+    height: 100%;
+    background: var(--lime);
+    border-radius: inherit;
+    animation: draw 850ms ease-out;
+    transform-origin: left;
+    transition: width 550ms ease;
+}
+.ticks {
+    position: absolute;
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    top: -4px;
+}
+.ticks span {
+    white-space: nowrap;
+    width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font: 500 12px var(--brand-display-font);
+    color: var(--muted);
+}
+.ticks span:before {
+    content: "";
+    background: #bdcfc4;
+    width: 2px;
+    height: 9px;
+}
+.marker {
+    position: absolute;
+    bottom: calc(9px + var(--lane) * 50px);
+    transform: translateX(-50%);
+    background: var(--brand-surface);
+    border: 1px solid #45514c;
+    border-radius: 9px;
+    width: 44px;
+    height: 45px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    color: var(--side);
+    animation: appear 360ms ease-out backwards;
+    transition:
+        background 0.22s,
+        border-color 0.22s;
+}
+.marker.away {
+    top: calc(29px + var(--lane) * 50px);
+    bottom: auto;
+}
+.marker:before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    bottom: calc(-13px - var(--lane) * 50px);
+    height: 6px;
+    width: 6px;
+    border-radius: 50%;
+    background: var(--side);
+    box-shadow: 0 0 0 2px #17201c;
+}
+.marker.away:before {
+    top: calc(-33px - var(--lane) * 50px);
+    bottom: auto;
+}
+.marker b {
+    font-size: 11px;
+    line-height: 14px;
+    white-space: nowrap;
+    letter-spacing: -0.3px;
+}
+.marker em {
+    position: absolute;
+    right: -3px;
+    top: -3px;
+    color: #0f1714;
+    background: var(--side);
+    border-radius: 8px;
+    padding: 0 4px;
+    min-width: 16px;
+    line-height: 16px;
+    font-size: 10px;
+    font-style: normal;
+}
+.marker:hover,
+.marker[aria-pressed="true"] {
+    border-color: var(--side);
+    background: #39443e;
+    box-shadow: 0 0 0 2px #ffffff12;
+}
+.marker[aria-pressed="true"] {
+    z-index: 1;
+    background: color-mix(in srgb, var(--side) 20%, #171e1c);
+    box-shadow: inset 0 0 0 1px var(--side);
+}
+.marker[aria-pressed="true"]:before {
+    animation: pulse 1.1s ease-out 2;
+}
+.symbol {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    font:
+        700 19px/1 "Segoe UI Symbol",
+        sans-serif;
+    color: var(--side);
+}
+[data-icon="ball"] {
+    color: #fff;
+}
+[data-icon="red-ball"],
+[data-icon="miss"] {
+    color: #ff8170;
+}
+[data-icon="yellow"]:before,
+[data-icon="red"]:before,
+[data-icon="double"]:before {
+    content: "";
+    width: 12px;
+    height: 17px;
+    border-radius: 2px;
+    background: #ffd34c;
+    transform: rotate(9deg);
+}
+[data-icon="red"]:before,
+[data-icon="double"]:before {
+    background: #ff565a;
+}
+[data-icon="double"]:before {
+    box-shadow: -4px -2px #ffd34c;
+}
+@keyframes draw {
+    from {
+        transform: scaleX(0);
+    }
+}
+@keyframes appear {
+    from {
+        opacity: 0.65;
+        transform: translateX(-50%) scale(0.86);
+    }
+}
+@keyframes pulse {
+    0% {
+        box-shadow: 0 0 0 0 var(--side);
+    }
+    100% {
+        box-shadow: 0 0 0 10px transparent;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .track,
+    .track div,
+    .marker,
+    .marker[aria-pressed="true"]:before {
+        animation: none;
+        transition: none;
+    }
+}

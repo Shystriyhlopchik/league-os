@@ -1,3 +1,4 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import {
     Component,
     computed,
@@ -42,6 +43,8 @@ import {
     styleUrl: './calendar-management.component.scss',
 })
 export class CalendarManagementComponent {
+    private readonly notifications = inject(NotificationService);
+    private readonly confirmation = inject(ConfirmDialogService);
     private readonly api = inject(TournamentApplicationApi);
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
@@ -59,7 +62,6 @@ export class CalendarManagementComponent {
     readonly saving = signal(false);
     readonly needsRefresh = signal(false);
     readonly error = signal('');
-    readonly notice = signal('');
     readonly issues = signal<CalendarBatchIssue[]>([]);
     readonly review = signal<CalendarBatchPreview | null>(null);
     readonly round = signal(
@@ -157,7 +159,7 @@ export class CalendarManagementComponent {
         this.needsRefresh.set(false);
     }
     async switchTournament(value: number) {
-        if (this.busy() || !this.canLeave()) return;
+        if (this.busy() || !(await this.canLeave())) return;
         this.calendar.set(null);
         this.drafts.set({});
         this.selected.set([]);
@@ -168,10 +170,9 @@ export class CalendarManagementComponent {
         await this.load(false);
     }
     async load(ask = true) {
-        if (this.busy() || (ask && !this.canLeave())) return;
+        if (this.busy() || (ask && !(await this.canLeave()))) return;
         this.busy.set(true);
         this.error.set('');
-        this.notice.set('');
         this.review.set(null);
         this.issues.set([]);
         this.prepared = undefined;
@@ -295,7 +296,6 @@ export class CalendarManagementComponent {
         this.review.set(null);
         this.issues.set([]);
         this.error.set('');
-        this.notice.set('');
     }
     setRound(value: string) {
         this.round.set(value);
@@ -447,10 +447,10 @@ export class CalendarManagementComponent {
         }));
         this.invalidate();
     }
-    undoAll() {
+    async undoAll() {
         if (
             !this.changed().length ||
-            window.confirm('Отменить все несохранённые изменения?')
+            (await this.confirmation.confirm('Отменить все несохранённые изменения?', 'Сбросить изменения', true))
         ) {
             this.drafts.set(
                 Object.fromEntries(
@@ -547,7 +547,6 @@ export class CalendarManagementComponent {
         if (this.busy() || this.needsRefresh() || !this.changed().length)
             return;
         this.error.set('');
-        this.notice.set('');
         const body = this.request();
         if (!body) return;
         this.busy.set(true);
@@ -614,7 +613,7 @@ export class CalendarManagementComponent {
         }
     }
     private async saved(count: number, replayed: boolean) {
-        this.notice.set(
+        this.notifications.success(
             `Календарь сохранён: обновлено матчей — ${count}.${replayed ? ' Повторный запрос не дублировал изменения.' : ''}`,
         );
         this.review.set(null);
@@ -641,7 +640,7 @@ export class CalendarManagementComponent {
                 'Изменения сохранены, но список не обновился. Нажмите «Обновить», прежде чем продолжать редактирование.',
             );
         }
-        this.scrollToResult('calendar-feedback');
+        if (this.error()) this.scrollToResult('calendar-feedback');
     }
     private scrollToResult(id: string) {
         requestAnimationFrame(() =>
@@ -734,8 +733,9 @@ export class CalendarManagementComponent {
         return (
             !this.saving() &&
             (!this.changed().length ||
-                window.confirm(
+                this.confirmation.confirm(
                     'В календаре есть несохранённые изменения. Покинуть страницу и потерять черновик? Перед этим его можно скачать.',
+                    'Выйти без сохранения', true,
                 ))
         );
     }

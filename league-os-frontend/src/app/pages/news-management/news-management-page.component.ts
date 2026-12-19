@@ -1,3 +1,4 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -14,6 +15,8 @@ import { Community } from '../../entities/community/community.api';
     styleUrl: './news-management-page.component.scss',
 })
 export class NewsManagementPageComponent implements OnInit {
+    private readonly notifications = inject(NotificationService);
+    private readonly confirmation = inject(ConfirmDialogService);
     private readonly api = inject(NewsApiService);
     private readonly router = inject(Router);
     private readonly route = inject(ActivatedRoute);
@@ -73,13 +76,14 @@ export class NewsManagementPageComponent implements OnInit {
             });
     }
 
-    togglePublication(item: News): void {
+    async togglePublication(item: News): Promise<void> {
         if (this.processingId()) return;
         if (
             item.status === 'published' &&
-            !confirm(
-                'Снять статью с публикации? Посты ВК не удаляются, а ссылки на статью станут недоступны.',
-            )
+            !(await this.confirmation.confirm(
+                 'Снять статью с публикации? Посты ВК не удаляются, а ссылки на статью станут недоступны.',
+                 'Снять с публикации', true,
+             ))
         )
             return;
         this.processingId.set(item.id);
@@ -88,25 +92,28 @@ export class NewsManagementPageComponent implements OnInit {
                 ? this.api.unpublish(item.id)
                 : this.api.publish(item.id);
         request.pipe(finalize(() => this.processingId.set(null))).subscribe({
-            next: (updated) =>
+            next: (updated) => {
                 this.news.update((items) =>
                     items.map((candidate) =>
                         candidate.id === updated.id ? updated : candidate,
                     ),
-                ),
+                );
+                this.notifications.success(updated.status === 'published' ? 'Новость опубликована' : 'Новость снята с публикации', { detail: item.title });
+            },
             error: (error) =>
-                this.error.set(
+                this.notifications.error(
                     error?.error?.message || 'Не удалось изменить публикацию',
                 ),
         });
     }
 
-    remove(item: News): void {
+    async remove(item: News): Promise<void> {
         if (
             this.processingId() ||
-            !confirm(
-                `Удалить новость «${item.title}»? Посты ВК не удалятся; ссылки на статью перестанут работать.`,
-            )
+            !(await this.confirmation.confirm(
+                 `Удалить новость «${item.title}»? Посты ВК не удалятся; ссылки на статью перестанут работать.`,
+                 'Удалить', true,
+             ))
         ) {
             return;
         }
@@ -115,12 +122,14 @@ export class NewsManagementPageComponent implements OnInit {
             .remove(item.id)
             .pipe(finalize(() => this.processingId.set(null)))
             .subscribe({
-                next: () =>
+                next: () => {
                     this.news.update((items) =>
                         items.filter((candidate) => candidate.id !== item.id),
-                    ),
+                    );
+                    this.notifications.success('Новость удалена', { detail: item.title });
+                },
                 error: (error) =>
-                    this.error.set(
+                    this.notifications.error(
                         error?.error?.message || 'Не удалось удалить новость',
                     ),
             });

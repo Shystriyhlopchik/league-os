@@ -1,3 +1,4 @@
+import { ConfirmDialogService } from '../../shared/ui/notification';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     ActivatedRoute,
@@ -15,6 +16,7 @@ import {
     TournamentApplicationApi,
 } from '../../entities/tournament-application/tournament-application.api';
 import { TeamWorkspacePageComponent } from './team-workspace-page.component';
+import { PlayerCardsApi } from '../../entities/player-card/api/player-cards.api';
 import { SessionStore } from '../../entities/user/model/session.store';
 
 describe('TeamWorkspacePageComponent', () => {
@@ -74,9 +76,10 @@ describe('TeamWorkspacePageComponent', () => {
         api.managers.and.returnValue(of({ managers: [], audit: [] }));
         squadApi = jasmine.createSpyObj<TournamentApplicationApi>(
             'TournamentApplicationApi',
-            ['roster', 'workspace', 'detail'],
+            ['roster', 'workspace', 'detail', 'ratingTournament'],
         );
         squadApi.roster.and.returnValue(of([]));
+        squadApi.ratingTournament.and.returnValue(of({ tournamentId: null }));
         squadApi.workspace.and.returnValue(of({ teams: [], tournaments: [] }));
         await TestBed.configureTestingModule({
             imports: [TeamWorkspacePageComponent],
@@ -89,6 +92,7 @@ describe('TeamWorkspacePageComponent', () => {
                     },
                 },
                 { provide: TeamWorkspaceApi, useValue: api },
+                { provide: PlayerCardsApi, useValue: {} },
                 { provide: TournamentApplicationApi, useValue: squadApi },
                 {
                     provide: SessionStore,
@@ -116,14 +120,14 @@ describe('TeamWorkspacePageComponent', () => {
         expect(squadApi.workspace).not.toHaveBeenCalled();
     });
     it('shows one onboarding form at a time and protects an unfinished creation', async () => {
-        component.openAddFlow('create');
+        await component.openAddFlow('create');
         await settle();
         expect(
             fixture.nativeElement.querySelector('input[name="newName"]'),
         ).not.toBeNull();
         component.newTeam.name = 'Несохранённая команда';
-        spyOn(window, 'confirm').and.returnValue(false);
-        component.openAddFlow('find');
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(false);
+        await component.openAddFlow('find');
         expect(component.addFlow()).toBe('create');
         expect(component.newTeam.name).toBe('Несохранённая команда');
     });
@@ -214,19 +218,19 @@ describe('TeamWorkspacePageComponent', () => {
     it('does not switch teams or refresh a dirty profile after cancelling confirmation', async () => {
         await createTeam();
         component.form.description = 'Важные изменения';
-        spyOn(window, 'confirm').and.returnValue(false);
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(false);
         api.profile.calls.reset();
         await component.selectTeam('1:9');
         await component.refreshProfile();
         expect(api.profile).not.toHaveBeenCalled();
         expect(component.selectedTeamKey()).toBe('1:3');
         expect(component.form.description).toBe('Важные изменения');
-        expect(component.canLeavePage()).toBeFalse();
+        expect(await component.canLeavePage()).toBeFalse();
     });
     it('restores the native team selector immediately if switching is cancelled', async () => {
         await createTeam();
         component.form.description = 'Изменения';
-        spyOn(window, 'confirm').and.returnValue(false);
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(false);
         const select = document.createElement('select');
         select.innerHTML =
             '<option value="1:3">Первая</option><option value="1:9">Другая</option>';
@@ -243,7 +247,7 @@ describe('TeamWorkspacePageComponent', () => {
         component.beforeUnload(event);
         expect(event.defaultPrevented).toBeTrue();
         component.busy.set(true);
-        expect(component.canLeavePage()).toBeFalse();
+        expect(await component.canLeavePage()).toBeFalse();
         component.busy.set(false);
     });
     it('shows real application states only for the selected community', async () => {
@@ -324,7 +328,7 @@ describe('TeamWorkspacePageComponent', () => {
             isActive: true,
         };
         component.management.set({ managers: [owner, manager], audit: [] });
-        const confirm = spyOn(window, 'confirm').and.returnValue(false);
+        const confirm = spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(false);
         await component.removeManager(owner);
         expect(confirm).not.toHaveBeenCalled();
         await component.removeManager(manager);

@@ -1,3 +1,4 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import {
     Component,
     DestroyRef,
@@ -26,9 +27,6 @@ import {
             </p>
             @if (error()) {
                 <p class="message error" role="alert">{{ error() }}</p>
-            }
-            @if (notice()) {
-                <p class="message success" role="status">{{ notice() }}</p>
             }
             @if (busy()) {
                 <p role="status">Загрузка…</p>
@@ -74,13 +72,14 @@ import {
     styleUrl: './community-access-page.component.scss',
 })
 export class TeamAccessRequestsComponent implements OnChanges {
+    private readonly notifications = inject(NotificationService);
+    private readonly confirmation = inject(ConfirmDialogService);
     readonly communityId = input.required<number>();
     private readonly api = inject(TeamWorkspaceApi);
     readonly requests = signal<TeamAccessRequest[]>([]);
     readonly busy = signal(false);
     readonly loaded = signal(false);
     readonly error = signal('');
-    readonly notice = signal('');
     comments: Partial<Record<number, string>> = {};
     private generation = 0;
     constructor() {
@@ -95,7 +94,7 @@ export class TeamAccessRequestsComponent implements OnChanges {
     load() {
         return this.run();
     }
-    review(request: TeamAccessRequest, decision: 'approve' | 'reject') {
+    async review(request: TeamAccessRequest, decision: 'approve' | 'reject') {
         if (
             this.busy() ||
             (decision === 'reject' && !this.comments[request.id]?.trim())
@@ -103,9 +102,10 @@ export class TeamAccessRequestsComponent implements OnChanges {
             return;
         if (
             decision === 'approve' &&
-            !window.confirm(
-                `Предоставить ${request.name} (@${request.username}) управление командой «${request.teamName}»?`,
-            )
+            !(await this.confirmation.confirm(
+                 `Предоставить ${request.name} (@${request.username}) управление командой «${request.teamName}»?`,
+                 'Предоставить доступ',
+             ))
         )
             return;
         return this.run({
@@ -123,7 +123,6 @@ export class TeamAccessRequestsComponent implements OnChanges {
             communityId = this.communityId();
         this.busy.set(true);
         this.error.set('');
-        this.notice.set('');
         try {
             if (review)
                 await firstValueFrom(
@@ -142,7 +141,7 @@ export class TeamAccessRequestsComponent implements OnChanges {
             this.loaded.set(true);
             if (review) {
                 delete this.comments[review.request.id];
-                this.notice.set('Решение по доступу сохранено');
+                this.notifications.success('Решение по доступу сохранено');
             }
         } catch (error) {
             if (generation !== this.generation) return;

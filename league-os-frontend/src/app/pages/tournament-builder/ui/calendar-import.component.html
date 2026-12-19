@@ -31,9 +31,6 @@
     @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
     }
-    @if (notice()) {
-        <p class="success" role="status">{{ notice() }}</p>
-    }
     @if (preview(); as data) {
         <h4>Предпросмотр: {{ fileName() }}</h4>
         <label class="mode"

@@ -1,225 +1,443 @@
-<section class="match-protocol">
-    <a class="match-protocol__back" routerLink="/matches">
-        <span aria-hidden="true">←</span>
-        К списку матчей
-    </a>
-
+<section class="board">
+    <header class="hero">
+        <a routerLink="/matches">← К списку матчей</a>
+        <h1>Протокол матча<span>.</span></h1>
+    </header>
     @let match = store.match();
-
-    @if (store.isLoading()) {
-        <p class="match-protocol__message">Загрузка протокола...</p>
-    } @else if (store.error()) {
-        <p class="match-protocol__message match-protocol__message--error">
-            {{ store.error() }}
-        </p>
+    @if (store.error()) {
+        <div class="panel empty" role="alert">
+            Не удалось загрузить протокол матча
+            <button type="button" (click)="reload()">Повторить</button>
+        </div>
     } @else if (match) {
-        <header class="match-protocol__header">
-            <div>
-                <p class="match-protocol__eyebrow">Протокол матча</p>
-                <h1>{{ match.tournament.competition.name }}</h1>
-                <p class="match-protocol__subtitle">
-                    {{ match.tournament.name }}
-                    @if (match.round) {
-                        <span aria-hidden="true">·</span> {{ match.round }} тур
-                    }
-                </p>
+        <section class="panel" aria-label="Счёт матча">
+            <div class="meta">
+                @if (
+                    image(
+                        match.tournament.logoUrl ||
+                            match.tournament.competition.logoUrl
+                    );
+                    as logo
+                ) {
+                    <img
+                        [src]="logo"
+                        alt=""
+                        #league
+                        (error)="league.hidden = true"
+                    />
+                }
+                <div class="league">
+                    <b>{{ match.tournament.name }}</b>
+                    <span
+                        >{{ match.tournament.competition.name }} ·
+                        {{ match.tournament.season.name }}
+                        @if (match.round) {
+                            · {{ round(match.round) }}
+                        }
+                    </span>
+                </div>
+                <span class="status" [class.live]="match.status === 'live'">
+                    {{
+                        match.postponed
+                            ? "Матч перенесён"
+                            : statuses[match.status]
+                    }}
+                </span>
             </div>
-
-            <span
-                class="match-protocol__status"
-                [class.match-protocol__status--live]="match.status === 'live'"
-            >
-                {{ getMatchStatusLabel() }}
-            </span>
-        </header>
-
-        <section class="match-protocol__scoreboard" aria-label="Счёт матча">
-            @if (scoreboardVm(); as scoreboard) {
-                <app-match-scoreboard [match]="scoreboard" />
-            }
-        </section>
-
-        <section class="match-protocol__tabs">
-            <app-tab-group
-                [tabs]="tabs"
-                [activeTab]="activeTab()"
-                (tabChange)="selectTab($event)"
-            />
-        </section>
-
-        @if (activeTab() === "events") {
-            <section class="match-protocol__section">
-                <header class="match-protocol__section-header">
-                    <div>
-                        <p>Хронология</p>
-                        <h2>События матча</h2>
-                    </div>
-                    <span>{{ store.events().length }}</span>
-                </header>
-
-                @if (store.hasEvents()) {
-                    <div class="events-list">
-                        @for (event of store.events(); track event.id) {
-                            <article class="event-card">
-                                <div
-                                    class="event-card__visual event-card__visual--{{
-                                        getEventVisual(event)
-                                    }}"
-                                    aria-hidden="true"
+            <div class="pitch">
+                @for (side of teams(); track side.team.id) {
+                    @if ($index === 1) {
+                        <div class="score">
+                            @if (
+                                match.status === "scheduled" ||
+                                match.status === "cancelled" ||
+                                match.homeTeam.score == null ||
+                                match.awayTeam.score == null
+                            ) {
+                                <strong>–<i>:</i>–</strong>
+                            } @else {
+                                <strong
+                                    >{{ match.homeTeam.score }}<i>:</i
+                                    >{{ match.awayTeam.score }}</strong
                                 >
-                                    <span class="event-card__ball"></span>
-                                    <span class="event-card__card"></span>
-                                    <span
-                                        class="event-card__card-shadow"
-                                    ></span>
-                                    <span class="event-card__state"></span>
-                                </div>
+                            }
+                            @if (match.result?.penalties; as pens) {
+                                <small
+                                    >Пен. {{ pens.home }} :
+                                    {{ pens.away }}</small
+                                >
+                            }
+                        </div>
+                    }
+                    <div class="team" [class.away]="$last">
+                        <span class="crest">
+                            {{ initials(side.team) }}
+                            @if (image(side.team.logoUrl); as src) {
+                                <img
+                                    [src]="src"
+                                    alt=""
+                                    #badge
+                                    (error)="badge.hidden = true"
+                                />
+                            }
+                        </span>
+                        <h2>{{ side.team.name }}</h2>
+                    </div>
+                }
+            </div>
+            <div class="facts">
+                @if (match.postponed) {
+                    <span>Новая дата уточняется</span>
+                } @else if (match.matchDateTime) {
+                    <time [attr.datetime]="match.matchDateTime">{{
+                        match.matchDateTime | date: "d MMMM y, HH:mm"
+                    }}</time>
+                } @else {
+                    <span>Дата уточняется</span>
+                }
+                @if (match.venue) {
+                    <span>{{ match.venue.name }}</span>
+                }
+            </div>
+        </section>
 
-                                <div class="event-card__time">
-                                    {{ getEventTime(event) }}
-                                </div>
-
-                                <div class="event-card__content">
-                                    <h3 class="event-card__title">
-                                        {{ getEventTitle(event) }}
-                                    </h3>
-
-                                    @if (event.team) {
-                                        <p class="event-card__team">
-                                            {{
-                                                event.team.shortName ||
-                                                    event.team.name
-                                            }}
-                                        </p>
-                                    }
-
-                                    @if (event.player) {
-                                        <p class="event-card__player">
-                                            {{ getPlayerName(event.player) }}
-                                        </p>
-                                    }
-
-                                    @if (event.assistPlayer) {
-                                        <p class="event-card__assist">
-                                            Ассист:
-                                            {{
-                                                getPlayerName(
-                                                    event.assistPlayer
-                                                )
-                                            }}
-                                        </p>
-                                    }
-
-                                    @if (event.description) {
-                                        <p class="event-card__description">
-                                            {{ event.description }}
-                                        </p>
-                                    }
-                                </div>
-                            </article>
+        @if (!mobile()) {
+            <section class="panel timeline" aria-label="Ход матча">
+                <div class="timeline-heading">
+                    <h2>Ход матча</h2>
+                    @if (timeline().moments.length) {
+                        <div class="legend">
+                            @for (side of teams(); track side.team.id) {
+                                <span [class.away]="$last">{{
+                                    side.team.shortName || side.team.name
+                                }}</span>
+                            }
+                        </div>
+                        <button class="replay" (click)="toggleReplay()">
+                            <span aria-hidden="true">{{
+                                playing() ? "Ⅱ" : "▶"
+                            }}</span>
+                            {{ playing() ? "Пауза" : "Повтор" }}
+                        </button>
+                    }
+                </div>
+                <div
+                    class="chart"
+                    [style.--above]="layout().above"
+                    [style.--below]="layout().below"
+                >
+                    <div #rail class="rail">
+                        <div class="track">
+                            <div [style.width.%]="progress()"></div>
+                        </div>
+                        <div class="ticks" aria-hidden="true">
+                            @for (tick of timeline().ticks; track $index) {
+                                <span>{{ tick }}′</span>
+                            }
+                        </div>
+                        @for (point of layout().markers; track point.id) {
+                            @let first = point.events[0];
+                            <button
+                                class="marker"
+                                [class.away]="point.away"
+                                [class.neutral]="!first.team"
+                                [style.left.%]="point.percent"
+                                [style.--lane]="point.lane"
+                                [style.animation-delay.ms]="point.percent * 8"
+                                [attr.aria-pressed]="
+                                    selected()?.id === point.id
+                                "
+                                [attr.aria-label]="
+                                    point.time +
+                                    ' · ' +
+                                    (first.team?.name || 'Матч') +
+                                    ' · ' +
+                                    title(first.type) +
+                                    (point.events.length > 1
+                                        ? ' · Всего событий ' +
+                                          point.events.length
+                                        : '')
+                                "
+                                [title]="
+                                    point.time +
+                                    ' · ' +
+                                    title(first.type) +
+                                    ' ' +
+                                    (first.player?.lastName || '')
+                                "
+                                (click)="selectMoment(point)"
+                            >
+                                <ng-container
+                                    *ngTemplateOutlet="
+                                        symbol;
+                                        context: { $implicit: icon(first.type) }
+                                    "
+                                />
+                                <b>{{ point.time }}</b>
+                                @if (point.events.length > 1) {
+                                    <em>{{ point.events.length }}</em>
+                                }
+                            </button>
                         }
                     </div>
-                } @else {
-                    <p class="match-protocol__empty">
-                        События матча пока не добавлены.
+                </div>
+                @if (!timeline().moments.length) {
+                    <p class="placeholder">
+                        {{
+                            store.events().length
+                                ? "Время событий не указано"
+                                : "События матча пока не добавлены"
+                        }}
                     </p>
                 }
             </section>
         }
+        <nav aria-label="Разделы протокола">
+            <button
+                [attr.aria-pressed]="activeTab() === 'events'"
+                (click)="selectTab('events')"
+            >
+                События <span>{{ store.events().length }}</span>
+            </button>
+            <button
+                [attr.aria-pressed]="activeTab() === 'rosters'"
+                (click)="selectTab('rosters')"
+            >
+                Составы
+                <span>{{
+                    store.rosters().home.length + store.rosters().away.length
+                }}</span>
+            </button>
+            @if (selected()) {
+                <button class="reset" (click)="selectTab('events')">
+                    Все события ×
+                </button>
+            }
+        </nav>
 
-        @if (activeTab() === "rosters") {
-            <section class="match-protocol__section">
-                <header class="match-protocol__section-header">
-                    <div>
-                        <p>Команды</p>
-                        <h2>Составы на матч</h2>
-                    </div>
-                </header>
-
-                @if (store.hasRosters()) {
-                    <div class="rosters">
-                        <article class="roster">
-                            <h3 class="roster__title">
-                                {{ match!.homeTeam.name }}
-                            </h3>
-
-                            @if (store.hasHomeRoster()) {
-                                <div class="roster__list">
-                                    @for (
-                                        player of store.rosters().home;
-                                        track player.matchRosterPlayerId
-                                    ) {
-                                        <div class="roster-player">
-                                            <span class="roster-player__number">
-                                                {{ player.shirtNumber ?? "—" }}
+        @if (activeTab() === "events") {
+            <section
+                aria-label="События матча"
+                class="panel log"
+                aria-live="polite"
+            >
+                @for (
+                    event of selected()?.events ?? store.events();
+                    track event.id
+                ) {
+                    <article
+                        [class.away]="event.team?.id === match.awayTeam.id"
+                        [class.neutral]="!event.team"
+                    >
+                        <div class="clock">
+                            <b>{{ time(event) }}</b>
+                            @if (event.half) {
+                                <small>{{ event.half }} тайм</small>
+                            }
+                        </div>
+                        <ng-container
+                            *ngTemplateOutlet="
+                                symbol;
+                                context: { $implicit: icon(event.type) }
+                            "
+                        />
+                        <div class="event-info">
+                            <h3>{{ title(event.type) }}</h3>
+                            @if (event.team) {
+                                <span>{{ event.team.name }}</span>
+                            }
+                            @if (
+                                event.description &&
+                                event.description !== title(event.type)
+                            ) {
+                                <p>{{ event.description }}</p>
+                            }
+                        </div>
+                        @if (
+                            event.player ||
+                            event.assistPlayer ||
+                            event.secondaryPlayer
+                        ) {
+                            <div class="participants">
+                                @for (
+                                    person of [
+                                        event.player,
+                                        event.assistPlayer,
+                                        event.secondaryPlayer,
+                                    ];
+                                    track $index
+                                ) {
+                                    @if (person) {
+                                        <div class="participant">
+                                            <ng-container
+                                                *ngTemplateOutlet="
+                                                    portrait;
+                                                    context: {
+                                                        $implicit: person,
+                                                    }
+                                                "
+                                            />
+                                            <span>
+                                                @if ($index === 1) {
+                                                    <small
+                                                        >Голевая передача</small
+                                                    >
+                                                }
+                                                @if ($index === 2) {
+                                                    <small>Второй игрок</small>
+                                                }
+                                                {{ name(person) }}
                                             </span>
-
-                                            <span class="roster-player__name">
-                                                {{ player.lastName }}
-                                                {{ player.firstName }}
-                                            </span>
-
-                                            @if (player.isCaptain) {
-                                                <span
-                                                    class="roster-player__captain"
-                                                >
-                                                    К
-                                                </span>
-                                            }
                                         </div>
                                     }
-                                </div>
-                            } @else {
-                                <p class="match-protocol__empty">
-                                    Состав команды не опубликован.
-                                </p>
-                            }
-                        </article>
-
-                        <article class="roster">
-                            <h3 class="roster__title">
-                                {{ match!.awayTeam.name }}
-                            </h3>
-
-                            @if (store.hasAwayRoster()) {
-                                <div class="roster__list">
-                                    @for (
-                                        player of store.rosters().away;
-                                        track player.matchRosterPlayerId
-                                    ) {
-                                        <div class="roster-player">
-                                            <span class="roster-player__number">
-                                                {{ player.shirtNumber ?? "—" }}
-                                            </span>
-
-                                            <span class="roster-player__name">
-                                                {{ player.lastName }}
-                                                {{ player.firstName }}
-                                            </span>
-
-                                            @if (player.isCaptain) {
-                                                <span
-                                                    class="roster-player__captain"
-                                                >
-                                                    К
-                                                </span>
-                                            }
-                                        </div>
-                                    }
-                                </div>
-                            } @else {
-                                <p class="match-protocol__empty">
-                                    Состав команды не опубликован.
-                                </p>
-                            }
-                        </article>
-                    </div>
-                } @else {
-                    <p class="match-protocol__empty">
-                        Составы команд ещё не опубликованы.
-                    </p>
+                                }
+                            </div>
+                        }
+                    </article>
+                } @empty {
+                    <p class="empty">События матча пока не добавлены.</p>
                 }
             </section>
+        } @else {
+            @if (store.players().size) {
+                <p class="source" role="status">
+                    @if (store.ratings(); as source) {
+                        OVR · {{ source.name }}
+                    } @else if (store.ratings() === undefined) {
+                        Загружаем рейтинги…
+                    } @else {
+                        Рейтинги временно недоступны
+                    }
+                </p>
+            }
+            @if (mobile()) {
+                <div class="switch" role="group" aria-label="Состав команды">
+                    @for (side of teams(); track side.team.id) {
+                        <button
+                            [class.away]="$last"
+                            [attr.aria-pressed]="activeSide() === $index"
+                            (click)="chosenSide.set($index)"
+                        >
+                            {{ side.team.name }}
+                            <span>{{ side.players.length }}</span>
+                        </button>
+                    }
+                </div>
+            }
+            <div class="rosters">
+                @for (side of teams(); track side.team.id) {
+                    <section
+                        class="panel roster"
+                        [attr.aria-label]="side.team.name"
+                        [class.away]="$last"
+                        [hidden]="mobile() && activeSide() !== $index"
+                    >
+                        @if (!mobile()) {
+                            <header>
+                                <h2>{{ side.team.name }}</h2>
+                                <b>{{ side.players.length }}</b>
+                            </header>
+                        }
+                        @for (
+                            row of side.players;
+                            track row.player.matchRosterPlayerId
+                        ) {
+                            @let player = row.player;
+                            <div class="player">
+                                <ng-container
+                                    *ngTemplateOutlet="
+                                        portrait;
+                                        context: {
+                                            $implicit: player,
+                                            number: player.shirtNumber,
+                                        }
+                                    "
+                                />
+                                <div>
+                                    <strong
+                                        >{{ player.lastName }}
+                                        {{ player.firstName }}</strong
+                                    >
+                                    <p>
+                                        {{ row.position }}
+                                        @if (player.isCaptain) {
+                                            <b>Капитан</b>
+                                        }
+                                        @if (player.wasAllowed === false) {
+                                            <span>Не допущен</span>
+                                        }
+                                    </p>
+                                </div>
+                                <span
+                                    class="ovr"
+                                    [attr.data-tier]="row.tier"
+                                    [title]="
+                                        row.ovr == null
+                                            ? 'Нет рейтинга'
+                                            : 'Рейтинг среди игроков того же амплуа'
+                                    "
+                                >
+                                    <b>{{ row.ovr ?? "—" }}</b
+                                    ><small>OVR</small>
+                                </span>
+                            </div>
+                        } @empty {
+                            <p class="empty">Состав команды не опубликован.</p>
+                        }
+                    </section>
+                }
+            </div>
         }
+    } @else {
+        <p class="empty" role="status">Загружаем протокол…</p>
     }
 </section>
+<ng-template #portrait let-player let-number="number">
+    <span class="portrait">
+        <span aria-hidden="true"
+            >{{ player.firstName?.[0] }}{{ player.lastName?.[0] }}</span
+        >
+        @if (photo(player.id); as src) {
+            <img
+                [src]="src"
+                alt=""
+                #picture
+                (error)="picture.hidden = true"
+                (load)="picture.hidden = false"
+            />
+        }
+        @if (number != null) {
+            <small>№ {{ number }}</small>
+        }
+    </span>
+</ng-template>
+<ng-template #symbol let-kind>
+    <span aria-hidden="true" class="symbol" [attr.data-icon]="kind">
+        @switch (kind) {
+            @case ("ball") {
+                ⚽︎
+            }
+            @case ("red-ball") {
+                ⚽︎
+            }
+            @case ("play") {
+                ▶
+            }
+            @case ("pause") {
+                Ⅱ
+            }
+            @case ("finish") {
+                ⚑
+            }
+            @case ("switch") {
+                ⇄
+            }
+            @case ("miss") {
+                ×
+            }
+            @case ("other") {
+                •
+            }
+        }
+    </span>
+</ng-template>

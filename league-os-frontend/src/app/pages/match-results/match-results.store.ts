@@ -2,13 +2,13 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { EMPTY } from 'rxjs';
 import { catchError, finalize, tap } from 'rxjs/operators';
 import { MatchServiceApi } from '../../entities/match-service/api/match-service.api';
-import { MatchServiceMatch } from '../../entities/match-service/model/match-service.types';
+import { OverdueMatch } from '../../entities/match-service/model/match-service.types';
 
 @Injectable()
 export class MatchResultsStore {
     private readonly api = inject(MatchServiceApi);
 
-    readonly matches = signal<MatchServiceMatch[]>([]);
+    readonly matches = signal<OverdueMatch[]>([]);
     readonly isLoading = signal(false);
     readonly error = signal<string | null>(null);
     readonly isEmpty = computed(

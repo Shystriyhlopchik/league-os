@@ -1,24 +1,26 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import { DatePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatchRosterCheckStore } from '../../entities/match-roster/model/match-roster-check.store';
-import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
-import { InfoCardComponent } from '../../shared/ui/info-card/info-card.component';
 import {
     ManualMatchEvent,
-    ManualMatchEventType,
+    CreateManualMatchEvent,
     MatchRosterApi,
 } from '../../entities/match-roster/api/match-roster.api';
-import { MatchRosterPlayer } from '../../entities/match-roster/model/match-roster.types';
+import { EventEditorComponent, scoringTypes } from './event-editor.component';
+import { EventIconComponent, eventLabels } from './event-icon.component';
 
 @Component({
     selector: 'app-match-result-teams',
-    imports: [DatePipe, FormsModule, PageHeaderComponent, InfoCardComponent],
+    imports: [DatePipe, FormsModule, EventEditorComponent, EventIconComponent],
     templateUrl: './match-result-teams.component.html',
     styleUrl: './match-result-teams.component.scss',
 })
 export class MatchResultTeamsComponent {
+    private readonly notifications = inject(NotificationService);
+    private readonly confirmation = inject(ConfirmDialogService);
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
     readonly store = inject(MatchRosterCheckStore);
@@ -29,19 +31,15 @@ export class MatchResultTeamsComponent {
     );
     readonly pageTitle = this.isCorrectionMode
         ? 'Редактирование протокола'
-        : 'Формирование заявок';
-    readonly pageDescription = this.isCorrectionMode
-        ? 'Скорректируйте участников или события завершённого матча'
-        : 'Выберите команду, для которой необходимо сформировать заявку';
-
+        : 'Протокол матча';
     events: ManualMatchEvent[] = [];
-    selectedTeamId: number | null = null;
-    selectedEventType: ManualMatchEventType | null = null;
-    eventMinute: number | null = null;
-    selectedHalf: 1 | 2 | null = null;
-    selectedPlayerId: number | null = null;
-    selectedAssistPlayerId: number | null = null;
+    isLoadingEvents = false;
+    eventsLoadFailed = false;
+    refreshingEvents = false;
+    refreshFailed = false;
+    @ViewChild(EventEditorComponent) private editor?: EventEditorComponent;
     isSavingEvent = false;
+    saveError = '';
     deletingEventId: number | null = null;
     isSigningProtocol = false;
     isTechnicalLossFormVisible = false;
@@ -60,16 +58,18 @@ export class MatchResultTeamsComponent {
     eventError = '';
     private pendingEvent?: { fingerprint: string; id: string };
 
-    readonly eventLabels: Record<ManualMatchEventType, string> = {
-        goal: 'Гол',
-        own_goal: 'Автогол',
-        penalty_goal: 'Гол с пенальти',
-        penalty_missed: 'Незабитый пенальти',
-        yellow_card: 'Жёлтая карточка',
-        second_yellow_card: 'Вторая жёлтая карточка',
-        red_card: 'Красная карточка',
-        red_ball: 'Красный мяч',
-    };
+    readonly eventLabels = eventLabels;
+    readonly scoringTypes = scoringTypes;
+
+    get scoreLocked(): boolean {
+        const resolution = this.store.data()?.match.resolutionType;
+        return this.isCorrectionMode && !!resolution && resolution !== 'regular_time';
+    }
+
+    get busy(): boolean {
+        return this.refreshingEvents || this.isSavingEvent || this.deletingEventId !== null ||
+            this.isSigningProtocol || this.isSavingTechnicalLoss;
+    }
 
     constructor() {
         this.store.load(this.matchId);
@@ -95,33 +95,11 @@ export class MatchResultTeamsComponent {
         ]);
     }
 
-    addEvent(): void {
-        if (
-            !this.selectedTeamId ||
-            this.eventMinute === null ||
-            this.eventMinute < 0 ||
-            !this.selectedHalf ||
-            !this.selectedEventType ||
-            this.isSavingEvent ||
-            (this.selectedEventType !== 'red_ball' && !this.selectedPlayerId)
-        ) {
-            this.eventError = 'Укажите команду и корректную минуту события';
-            return;
-        }
-
+    addEvent(dto: CreateManualMatchEvent): void {
+        if (this.busy) return;
         this.isSavingEvent = true;
+        this.saveError = '';
         this.eventError = '';
-        const dto = {
-            teamId: this.selectedTeamId,
-            eventType: this.selectedEventType,
-            minute: this.eventMinute,
-            half: this.selectedHalf,
-            playerId: this.selectedPlayerId ?? undefined,
-            assistPlayerId:
-                this.selectedEventType === 'goal'
-                    ? (this.selectedAssistPlayerId ?? undefined)
-                    : undefined,
-        };
         const fingerprint = JSON.stringify(dto);
         if (this.pendingEvent?.fingerprint !== fingerprint)
             this.pendingEvent = { fingerprint, id: crypto.randomUUID() };
@@ -132,30 +110,33 @@ export class MatchResultTeamsComponent {
 
         request.subscribe({
             next: (event) => {
+                this.notifications.success('Событие сохранено');
                 this.pendingEvent = undefined;
                 this.events = [...this.events.filter((item) => item.id !== event.id), event].sort(
                     (a, b) => a.half - b.half || a.minute - b.minute,
                 );
                 this.isSavingEvent = false;
                 this.resetPenaltyShootoutForm();
-                this.resetEventForm();
-                if (this.isCorrectionMode) {
-                    this.store.load(this.matchId);
-                }
+                this.editor?.resetAfterSave();
+                if (this.isCorrectionMode) this.store.load(this.matchId);
+                this.loadEvents(true);
             },
             error: (error) => {
-                this.eventError =
-                    error?.error?.message || 'Не удалось сохранить событие';
+                this.saveError =
+                    error?.error?.message || 'Не удалось сохранить событие. Повторите попытку.';
                 this.isSavingEvent = false;
             },
         });
     }
 
-    deleteEvent(event: ManualMatchEvent): void {
+    async deleteEvent(event: ManualMatchEvent): Promise<void> {
         if (
             !this.canEditProtocol ||
-            this.deletingEventId !== null ||
-            !confirm(`Удалить событие на ${event.minute}-й минуте?`)
+            this.busy ||
+            !(await this.confirmation.confirm(
+                 `Удалить событие «${this.eventLabels[event.eventType]}» команды «${this.getTeamName(event.teamId)}» на ${event.minute}-й минуте (${event.half}-й тайм)?`,
+                 'Удалить', true,
+             ))
         ) {
             return;
         }
@@ -168,14 +149,14 @@ export class MatchResultTeamsComponent {
 
         request.subscribe({
             next: () => {
+                this.notifications.success('Событие удалено');
                 this.events = this.events.filter(
                     (item) => item.id !== event.id,
                 );
                 this.deletingEventId = null;
                 this.resetPenaltyShootoutForm();
-                if (this.isCorrectionMode) {
-                    this.store.load(this.matchId);
-                }
+                if (this.isCorrectionMode) this.store.load(this.matchId);
+                this.loadEvents(true);
             },
             error: (error) => {
                 this.eventError =
@@ -190,14 +171,6 @@ export class MatchResultTeamsComponent {
         if (match?.homeTeam.id === teamId) return match.homeTeam.name;
         if (match?.awayTeam.id === teamId) return match.awayTeam.name;
         return '';
-    }
-
-    get selectedTeamPlayers(): MatchRosterPlayer[] {
-        const data = this.store.data();
-        if (!data || !this.selectedTeamId) return [];
-        return this.selectedTeamId === data.match.homeTeam.id
-            ? data.homeRoster
-            : data.awayRoster;
     }
 
     get isProtocolSigned(): boolean {
@@ -234,7 +207,7 @@ export class MatchResultTeamsComponent {
     }
 
     get homeScore(): number {
-        if (this.isProtocolSigned && !this.isCorrectionMode)
+        if (this.isProtocolSigned)
             return this.store.data()?.match.homeScore ?? 0;
         const match = this.store.data()?.match;
         if (!match) return 0;
@@ -252,7 +225,7 @@ export class MatchResultTeamsComponent {
     }
 
     get awayScore(): number {
-        if (this.isProtocolSigned && !this.isCorrectionMode)
+        if (this.isProtocolSigned)
             return this.store.data()?.match.awayScore ?? 0;
         const match = this.store.data()?.match;
         if (!match) return 0;
@@ -269,7 +242,7 @@ export class MatchResultTeamsComponent {
             .reduce((total, event) => total + (event.goalValue || 1), 0);
     }
 
-    signProtocol(): void {
+    async signProtocol(): Promise<void> {
         if (this.requiresPenaltyShootout) {
             this.showPenaltyShootoutForm();
             return;
@@ -278,9 +251,10 @@ export class MatchResultTeamsComponent {
         if (
             this.isProtocolSigned ||
             this.isSigningProtocol ||
-            !confirm(
-                'Подписать протокол? После этого редактирование будет невозможно.',
-            )
+            !(await this.confirmation.confirm(
+                 'Подписать протокол? После этого редактирование будет невозможно.',
+                 'Подписать',
+             ))
         ) {
             return;
         }
@@ -301,6 +275,7 @@ export class MatchResultTeamsComponent {
             )
             .subscribe({
                 next: () => {
+                this.notifications.success('Протокол подписан');
                     this.isSigningProtocol = false;
                     this.store.load(this.matchId);
                 },
@@ -324,7 +299,7 @@ export class MatchResultTeamsComponent {
         this.showPenaltyShootoutForm();
     }
 
-    savePenaltyShootout(): void {
+    async savePenaltyShootout(): Promise<void> {
         const match = this.store.data()?.match;
         if (!match || !this.requiresPenaltyShootout || this.isSigningProtocol) {
             return;
@@ -343,9 +318,10 @@ export class MatchResultTeamsComponent {
         }
 
         if (
-            !confirm(
-                `Подписать протокол? Основной счёт останется ${this.homeScore}:${this.awayScore}, серия пенальти — ${penalties.home}:${penalties.away}.`,
-            )
+            !(await this.confirmation.confirm(
+                 `Подписать протокол? Основной счёт останется ${this.homeScore}:${this.awayScore}, серия пенальти — ${penalties.home}:${penalties.away}.`,
+                 'Подписать',
+             ))
         ) {
             return;
         }
@@ -372,6 +348,7 @@ export class MatchResultTeamsComponent {
             })
             .subscribe({
                 next: () => {
+                this.notifications.success('Серия пенальти сохранена, протокол подписан');
                     this.isSigningProtocol = false;
                     this.resetPenaltyShootoutForm();
                     this.store.load(this.matchId);
@@ -398,7 +375,7 @@ export class MatchResultTeamsComponent {
         }
     }
 
-    assignTechnicalLoss(): void {
+    async assignTechnicalLoss(): Promise<void> {
         const match = this.store.data()?.match;
         const reason = this.technicalResultReason.trim();
         const loserTeamId = this.selectedTechnicalLoserTeamId;
@@ -437,9 +414,10 @@ export class MatchResultTeamsComponent {
             : match.awayTeam.name;
 
         if (
-            !confirm(
-                `Засчитать команде «${loserTeamName}» техническое поражение? Матч завершится со счётом ${isHomeTeamLoser ? '0:5' : '5:0'}, редактирование будет недоступно.`,
-            )
+            !(await this.confirmation.confirm(
+                 `Засчитать команде «${loserTeamName}» техническое поражение? Матч завершится со счётом ${isHomeTeamLoser ? '0:5' : '5:0'}, редактирование будет недоступно.`,
+                 'Засчитать поражение', true,
+             ))
         ) {
             return;
         }
@@ -454,6 +432,7 @@ export class MatchResultTeamsComponent {
             })
             .subscribe({
                 next: () => {
+                this.notifications.success('Техническое поражение засчитано');
                     this.isSavingTechnicalLoss = false;
                     this.resetTechnicalLossForm();
                     this.store.load(this.matchId);
@@ -479,29 +458,6 @@ export class MatchResultTeamsComponent {
                   .filter(Boolean)
                   .join(' ')
             : `Игрок #${playerId}`;
-    }
-
-    onTeamChange(): void {
-        this.selectedPlayerId = null;
-        this.selectedAssistPlayerId = null;
-    }
-
-    onEventTypeChange(): void {
-        if (this.selectedEventType !== 'goal') {
-            this.selectedAssistPlayerId = null;
-        }
-        if (this.selectedEventType === 'red_ball') {
-            this.selectedPlayerId = null;
-        }
-    }
-
-    private resetEventForm(): void {
-        this.eventMinute = null;
-        this.selectedHalf = null;
-        this.selectedEventType = null;
-        this.selectedTeamId = null;
-        this.selectedPlayerId = null;
-        this.selectedAssistPlayerId = null;
     }
 
     private resetTechnicalLossForm(): void {
@@ -592,14 +548,29 @@ export class MatchResultTeamsComponent {
         return null;
     }
 
-    private loadEvents(): void {
+    loadEvents(refresh = false): void {
+        if (this.refreshingEvents) return;
+        this.refreshingEvents = refresh;
+        this.refreshFailed = false;
+        this.isLoadingEvents = !refresh;
+        this.eventsLoadFailed = false;
         const request = this.isCorrectionMode
             ? this.rosterApi.getFinishedMatchEvents(this.matchId)
             : this.rosterApi.getManualEvents(this.matchId);
 
         request.subscribe({
-            next: (events) => (this.events = events),
-            error: () => (this.eventError = 'Не удалось загрузить события'),
+            next: (events) => {
+                this.events = events;
+                this.refreshingEvents = false;
+                this.isLoadingEvents = false;
+            },
+            error: () => {
+                // The write succeeded even when refreshing the rest of the timeline failed.
+                this.refreshingEvents = false;
+                this.refreshFailed = refresh;
+                this.eventsLoadFailed = !refresh;
+                this.isLoadingEvents = false;
+            },
         });
     }
 }

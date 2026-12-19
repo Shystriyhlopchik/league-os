@@ -1,3 +1,4 @@
+import { NotificationService } from '../../../shared/ui/notification';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { EMPTY } from 'rxjs';
 import { catchError, finalize, tap } from 'rxjs/operators';
@@ -7,6 +8,7 @@ import {CreateTeamPlayerDto, TeamPlayer} from '../../../entities/team-player/mod
 
 @Injectable()
 export class TeamPlayersDetailStore {
+    private readonly notifications = inject(NotificationService);
     private readonly teamPlayersApi = inject(TeamPlayersApi);
 
     readonly players = signal<TeamPlayer[]>([]);
@@ -61,6 +63,7 @@ export class TeamPlayersDetailStore {
                         createdPlayer,
                     ]);
 
+                    this.notifications.success('Игрок добавлен в команду');
                     onSuccess?.();
                 }),
                 catchError((error) => {
@@ -97,6 +100,7 @@ export class TeamPlayersDetailStore {
                             player.id === updatedPlayer.id ? updatedPlayer : player,
                         ),
                     );
+                    this.notifications.success('Данные игрока сохранены');
                     onSuccess?.();
                 }),
                 catchError((error) => {
@@ -134,6 +138,7 @@ export class TeamPlayersDetailStore {
                     this.players.update((players) =>
                         players.filter((player) => player.id !== teamPlayerId),
                     );
+                    this.notifications.success('Игрок исключён из состава');
                     onSuccess?.();
                 }),
                 catchError((error) => {

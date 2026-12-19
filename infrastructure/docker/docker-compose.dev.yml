@@ -71,7 +71,7 @@ services:
       TSC_WATCHDIRECTORY: "DynamicPriorityPolling"
 
     ports:
-      - "4000:3000"
+      - "${LEAGUE_OS_DEV_API_PORT:-4000}:3000"
 
     depends_on:
       postgres:

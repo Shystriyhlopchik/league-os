@@ -1,3 +1,4 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import {
     ComponentFixture,
     fakeAsync,
@@ -401,7 +402,7 @@ describe('TournamentApplicationsPageComponent', () => {
         component.representatives = ['Представитель', ''];
         await component.save(true);
         expect(component.detail()?.application?.currentRevisionId).toBe(22);
-        expect(component.notice()).toContain(
+        expect(TestBed.inject(NotificationService).visible().at(-1)?.title).toContain(
             'Черновик сохранён, но заявка не отправлена',
         );
         expect(component.error()).toContain('другую команду');
@@ -451,7 +452,7 @@ describe('TournamentApplicationsPageComponent', () => {
             { ...t[0], id: 6 },
         ]);
         component.representatives = ['Несохранённый текст', ''];
-        spyOn(window, 'confirm').and.returnValue(false);
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(false);
         api.detail.calls.reset();
         await component.selectTeam(9);
         await component.selectTournament(6);
@@ -464,7 +465,7 @@ describe('TournamentApplicationsPageComponent', () => {
     });
     it('restores the native selection when switching is cancelled', () => {
         component.representatives[0] = 'Текст';
-        spyOn(window, 'confirm').and.returnValue(false);
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(false);
         const select = document.createElement('select');
         select.innerHTML =
             '<option value="3">Первая</option><option value="9">Вторая</option>';
@@ -498,7 +499,7 @@ describe('TournamentApplicationsPageComponent', () => {
     });
     it('protects refresh and browser unload while there are unsaved fields', async () => {
         component.representatives[0] = 'Текст';
-        spyOn(window, 'confirm').and.returnValue(false);
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(false);
         api.detail.calls.reset();
         await component.refreshApplication();
         expect(api.detail).not.toHaveBeenCalled();
@@ -508,7 +509,7 @@ describe('TournamentApplicationsPageComponent', () => {
         component.beforeUnload(event);
         expect(event.defaultPrevented).toBeTrue();
         component.busy.set(true);
-        expect(component.canLeavePage()).toBeFalse();
+        expect(await component.canLeavePage()).toBeFalse();
         component.busy.set(false);
     });
     it('shows the return comment before the editor instead of burying it in history', async () => {
@@ -665,7 +666,7 @@ describe('TournamentApplicationsPageComponent', () => {
             return of(control);
         });
         await component.selectMode('management');
-        spyOn(window, 'confirm').and.returnValue(true);
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(true);
         await component.setSubmissionEnabled(true);
         await settle();
         expect(api.setSubmissionControl).toHaveBeenCalledOnceWith(
@@ -673,7 +674,7 @@ describe('TournamentApplicationsPageComponent', () => {
             true,
             null,
         );
-        expect(component.notice()).toContain('разрешена до ручного отключения');
+        expect(TestBed.inject(NotificationService).visible().at(-1)?.title).toContain('разрешена до ручного отключения');
         expect(fixture.nativeElement.textContent).toContain(
             'Разрешена администратором',
         );
@@ -701,7 +702,7 @@ describe('TournamentApplicationsPageComponent', () => {
             }),
         );
         await component.selectMode('management');
-        spyOn(window, 'confirm').and.returnValue(true);
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(true);
         api.setSubmissionControl.and.returnValue(
             throwError(() => ({
                 error: {
@@ -713,7 +714,7 @@ describe('TournamentApplicationsPageComponent', () => {
         expect(
             component.settings()?.tournament.applicationSubmissionControl,
         ).toBeUndefined();
-        expect(component.notice()).toBe('');
+        expect(TestBed.inject(NotificationService).visible().some(item => item.kind === 'success')).toBeFalse();
         expect(component.error()).toContain('другим администратором');
     });
     it('expires the initial deadline in an already open form', fakeAsync(() => {
@@ -899,7 +900,7 @@ describe('TournamentApplicationsPageComponent', () => {
         );
         await component.selectMode('management');
         component.settings()!.policy.minPlayers = 6;
-        spyOn(window, 'confirm').and.returnValue(false);
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(false);
         await component.selectWorkflow('review');
         expect(component.section()).toBe('registration');
         expect(component.settings()?.policy.minPlayers).toBe(6);
@@ -987,7 +988,7 @@ describe('TournamentApplicationsPageComponent', () => {
     it('does not silently discard changed settings when closing registration', async () => {
         await openRegistrationSettings();
         component.settings()!.policy.allowAmendments = false;
-        spyOn(window, 'confirm').and.returnValue(true);
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(true);
         await component.registration('close');
         expect(api.policy).toHaveBeenCalledBefore(api.registration);
         expect(api.registration).toHaveBeenCalledWith(5, 'close');

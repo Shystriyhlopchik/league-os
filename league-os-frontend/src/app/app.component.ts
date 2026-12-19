@@ -1,3 +1,4 @@
+import { NotificationHostComponent } from './shared/ui/notification';
 import { Component, inject, OnInit } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { HeaderComponent } from './widgets/header/header.component';
@@ -11,6 +12,7 @@ import { SessionStore } from './entities/user/model/session.store';
     selector: 'app-root',
     imports: [
         RouterOutlet,
+        NotificationHostComponent,
         HeaderComponent,
         HomeComponent,
         FooterComponent,

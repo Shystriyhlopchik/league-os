@@ -1,58 +1,207 @@
-<div class="match-service-page">
-    <app-page-header
-        title="Оформление протокола на матч"
-        description="Матчи команд, которыми вы управляете"
-        (back)="goBack()"
-    />
-
-    <app-info-card
-        title="Заявка команды"
-        label="Игры команды"
-        description="Выберите матч для формирования заявки команды"
-    ></app-info-card>
-
+<div class="board">
+    <header>
+        <a routerLink="/dashboard">← Личный кабинет</a>
+        <h1>Заявки на матчи<span>.</span></h1>
+    </header>
     @if (store.isLoading()) {
-        <p class="state-text">Загружаем ближайшие игры...</p>
+        <p role="status">Загружаем заявки…</p>
     } @else if (store.error()) {
-        <p class="state-text state-text--error">
-            {{ store.error() }}
+        <p role="alert">{{ store.error() }}</p>
+        <button class="primary" (click)="store.loadMatches()">Повторить</button>
+    } @else if (!store.rows().length) {
+        <h2>Пока нет доступных матчей</h2>
+        <p>
+            Здесь появятся игры команд, для которых вы можете подавать заявки.
         </p>
-    } @else if (store.isEmpty()) {
-        <p class="state-text">У ваших команд пока нет доступных игр</p>
     } @else {
-        <section class="matches-list">
-            @for (match of store.matches(); track match.id) {
-                <article class="match-item">
-                    <div>
-                        <p>{{ match.matchDatetime | date: "d MMMM, HH:mm" }}</p>
-                        <strong>
-                            {{ match.homeTeam.name }} —
-                            {{ match.awayTeam.name }}
-                        </strong>
-
-                        <p>
-                            {{
-                                match.venue?.name ||
-                                    "Место проведения не указано"
-                            }}
-                        </p>
-                    </div>
-
-                    <div class="match-item__actions">
-                        @for (
-                            team of getManageableTeams(match);
-                            track team.id
-                        ) {
-                            <button
-                                type="button"
-                                (click)="openRegistration(match.id, team.id)"
-                            >
-                                Заявка: {{ team.shortName || team.name }}
-                            </button>
-                        }
-                    </div>
-                </article>
+        <div class="toolbar">
+            <div class="filters">
+                @for (f of filters(); track f.id) {
+                    <button
+                        [attr.aria-pressed]="filter() === f.id"
+                        (click)="filter.set(f.id)"
+                    >
+                        {{ f.label }} <small>{{ f.count }}</small>
+                    </button>
+                }
+            </div>
+            @if (teams().length > 1 || teamId()) {
+                <select
+                    aria-label="Команда"
+                    #teamFilter
+                    [value]="teamId()"
+                    (change)="teamId.set(+teamFilter.value); filter.set('all')"
+                >
+                    <option value="0">Все команды</option>
+                    @for (team of teams(); track team.id) {
+                        <option [value]="team.id">{{ team.name }}</option>
+                    }
+                </select>
             }
-        </section>
+        </div>
+        @if (first(); as row) {
+            @let match = row.match;
+            @let state = statuses[row.status];
+            <div class="grid" [class.only]="groups().length === 1">
+                <section>
+                    <h2>{{ state.title }}</h2>
+                    <article class="focus">
+                        <div class="pitch">
+                            <div class="line">
+                                <span class="round">{{
+                                    match.round || "Матч"
+                                }}</span>
+                                <b>{{
+                                    match.matchDatetime
+                                        ? (match.matchDatetime
+                                          | date: "d MMMM, EEE")
+                                        : "Дата уточняется"
+                                }}</b>
+                            </div>
+                            <div class="score">
+                                @for (
+                                    team of [match.homeTeam, match.awayTeam];
+                                    track team.id
+                                ) {
+                                    @if ($last) {
+                                        <strong>{{
+                                            match.matchDatetime
+                                                ? (match.matchDatetime
+                                                  | date: "HH:mm")
+                                                : "—"
+                                        }}</strong>
+                                    }
+                                    <div>
+                                        <img
+                                            [src]="
+                                                team.logoUrl ||
+                                                '/brand/logos/mark_white.svg'
+                                            "
+                                            (error)="badge.hidden = true"
+                                            #badge
+                                            alt=""
+                                        />{{ team.shortName || team.name }}
+                                    </div>
+                                }
+                            </div>
+                            <div class="venue">
+                                {{
+                                    match.venue?.name ||
+                                        "Место проведения уточняется"
+                                }}
+                            </div>
+                        </div>
+                        <div class="details">
+                            <div class="line">
+                                <h3>Состав · {{ row.team.name }}</h3>
+                                <span
+                                    class="tag"
+                                    [attr.data-state]="row.status"
+                                    >{{ state.label }}</span
+                                >
+                            </div>
+                            <app-roster-progress
+                                [count]="row.selectedCount"
+                                [min]="match.minimumPlayers"
+                                [max]="match.maximumPlayers"
+                            />
+                            @if (row.reviewComment) {
+                                <div class="note">
+                                    <b>Комментарий судьи</b
+                                    >{{ row.reviewComment }}
+                                </div>
+                            } @else {
+                                <p>{{ state.help }}</p>
+                            }
+                            <a
+                                class="primary line"
+                                [routerLink]="[match.id, 'teams', row.teamId]"
+                                >{{ state.action
+                                }}<span aria-hidden="true">→</span></a
+                            >
+                            @for (
+                                other of groups()[0].sides.slice(1);
+                                track other.teamId
+                            ) {
+                                <ng-container
+                                    *ngTemplateOutlet="
+                                        side;
+                                        context: { $implicit: other }
+                                    "
+                                />
+                            }
+                        </div>
+                    </article>
+                </section>
+                @if (groups().length > 1) {
+                    <section>
+                        <div class="line">
+                            <h2>Другие матчи</h2>
+                            <small>По приоритету</small>
+                        </div>
+                        @for (
+                            group of groups().slice(1);
+                            track group.match.id
+                        ) {
+                            @let game = group.match;
+                            <article class="fixture">
+                                <div class="line meta">
+                                    <span
+                                        >{{
+                                            game.matchDatetime
+                                                ? (game.matchDatetime
+                                                  | date: "d MMMM · HH:mm")
+                                                : "Дата уточняется"
+                                        }}
+                                        @if (game.round) {
+                                            · {{ game.round }}
+                                        }
+                                    </span>
+                                    <span>{{
+                                        game.venue?.name || "Место уточняется"
+                                    }}</span>
+                                </div>
+                                <h3>
+                                    {{ game.homeTeam.name }} —
+                                    {{ game.awayTeam.name }}
+                                </h3>
+                                @for (item of group.sides; track item.teamId) {
+                                    <ng-container
+                                        *ngTemplateOutlet="
+                                            side;
+                                            context: { $implicit: item }
+                                        "
+                                    />
+                                }
+                            </article>
+                        }
+                    </section>
+                }
+            </div>
+        } @else {
+            <p role="status">По выбранным условиям заявок нет.</p>
+            <button class="primary" (click)="reset()">
+                Показать все заявки
+            </button>
+        }
     }
 </div>
+<ng-template #side let-item>
+    <a class="side" [routerLink]="[item.match.id, 'teams', item.teamId]">
+        <img
+            #logo
+            [src]="item.team.logoUrl || '/brand/logos/mark_white.svg'"
+            (error)="logo.hidden = true"
+            alt=""
+        />
+        <b>{{ item.team.shortName || item.team.name }}</b>
+        <span class="tag" [attr.data-state]="item.status">{{
+            statusLabel(item.status)
+        }}</span>
+        <span class="arrow" aria-hidden="true">→</span>
+        @if (item.reviewComment) {
+            <span class="comment">{{ item.reviewComment }}</span>
+        }
+    </a>
+</ng-template>
+<router-outlet />

@@ -1,30 +1,13 @@
-import { DatePipe } from '@angular/common';
-import { Component, inject, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { ProtocolListComponent } from '../protocol-list/protocol-list.component';
 import { MatchResultsStore } from './match-results.store';
-import { InfoCardComponent } from '../../shared/ui/info-card/info-card.component';
-import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
 
 @Component({
     selector: 'app-match-results',
-    imports: [DatePipe, InfoCardComponent, PageHeaderComponent],
-    templateUrl: './match-results.component.html',
-    styleUrl: '../match-service/ui/match-service-page/match-service-page.component.scss',
+    imports: [ProtocolListComponent],
+    template: '<app-protocol-list [store]="store" />',
     providers: [MatchResultsStore],
 })
-export class MatchResultsComponent implements OnInit {
-    private readonly router = inject(Router);
+export class MatchResultsComponent {
     readonly store = inject(MatchResultsStore);
-
-    ngOnInit(): void {
-        this.store.loadMatches();
-    }
-
-    goBack(): void {
-        this.router.navigate(['/dashboard']);
-    }
-
-    selectMatch(matchId: number): void {
-        this.router.navigate(['/dashboard/match-results', matchId]);
-    }
 }

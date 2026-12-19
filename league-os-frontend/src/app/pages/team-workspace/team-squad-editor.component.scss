@@ -1,0 +1,215 @@
+@use "../../entities/player-card/ui/ovr";
+
+.rating-source {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 12px 0 2px;
+}
+.ovr {
+    margin-left: auto;
+}
+.full {
+    color: var(--lime);
+    border-color: #bfff433d;
+    background: #bfff430d;
+}
+.filter {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin-bottom: 8px;
+}
+.filter svg,
+.filter small {
+    position: absolute;
+    color: var(--muted);
+    pointer-events: none;
+}
+.filter svg {
+    left: 13px;
+    width: 18px;
+}
+.filter small {
+    right: 14px;
+}
+.filter input {
+    padding-left: 40px;
+}
+.filter:has(small) input {
+    padding-right: 72px;
+}
+.player-row {
+    position: relative;
+    border-bottom: 1px solid var(--line);
+}
+.player {
+    width: calc(100% - 46px);
+    gap: 14px;
+    text-align: left;
+    justify-content: start;
+    background: none;
+    border: none;
+    padding: 12px 0;
+}
+.player:hover,
+.row-menu[open] summary,
+.row-menu summary:hover {
+    background: #ffffff08;
+    color: var(--lime);
+}
+.shirt-number {
+    position: absolute;
+    bottom: -3px;
+    left: -3px;
+    padding: 1px 5px 2px;
+    border-radius: 4px;
+    background: #121816f5;
+    color: #f2f5ee;
+    border: 1px solid #ffffff2e;
+    font: 600 12px var(--brand-display-font);
+}
+.avatar {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    background: #2c3a36;
+    color: #dfe8df;
+    width: 60px;
+    height: 64px;
+    font: 600 20px var(--brand-display-font);
+    border-radius: 7px;
+}
+.avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+    object-position: center 25%;
+    background: #2c3a36;
+}
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.player-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.player-info strong {
+    font-size: 14px;
+}
+.details {
+    display: flex;
+    align-items: center;
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 3px;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+    font-weight: 600;
+}
+.captain {
+    color: var(--lime);
+    font-size: 11px;
+    font-weight: 800;
+}
+.row-menu summary {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    right: 0;
+    top: 22px;
+    list-style: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 7px;
+    letter-spacing: 2px;
+}
+.row-menu summary::-webkit-details-marker {
+    display: none;
+}
+.row-menu div {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+}
+.row-menu button {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+}
+.roster-list .inset {
+    margin: 8px 0;
+    align-items: center;
+}
+.roster-list input[type="number"] {
+    width: 86px;
+}
+.new-player,
+.new-player .primary,
+.add-player > label,
+.text-button {
+    margin-top: 16px;
+}
+.new-player {
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+}
+@media (max-width: 600px) {
+    .squad-card:has(app-player-profile-editor) {
+        border: 0;
+        padding: 0;
+        background: transparent;
+    }
+    .ovr {
+        width: 35px;
+        height: 44px;
+    }
+    .ovr b {
+        font-size: 20px;
+    }
+    .player {
+        gap: 8px;
+        padding: 10px 0;
+        width: calc(100% - 38px);
+    }
+    .player-info strong {
+        font-size: 13px;
+    }
+    .avatar {
+        width: 46px;
+        height: 53px;
+        font-size: 16px;
+    }
+    .details {
+        font-size: 11px;
+    }
+    .row-menu summary {
+        right: -7px;
+        top: 15px;
+    }
+    .section-heading h2 {
+        font-size: 19px;
+    }
+    .section-heading {
+        gap: 6px;
+    }
+    .section-heading button {
+        padding-inline: 7px;
+    }
+    .full {
+        font-size: 10px;
+    }
+    .row-menu .danger {
+        flex-basis: 100%;
+    }
+    .filter input::placeholder {
+        font-size: 14px;
+    }
+}

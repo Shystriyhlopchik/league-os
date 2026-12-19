@@ -23,15 +23,12 @@
         Изменяйте несколько матчей и сохраняйте вместе. Пока вы редактируете
         черновик, публичный календарь не меняется.
     </p>
-    @if (error() || notice()) {
+    @if (error()) {
         <aside
             id="calendar-feedback"
             class="feedback"
             [class.feedback--error]="error()"
         >
-            @if (notice()) {
-                <p role="status">{{ notice() }}</p>
-            }
             @if (error()) {
                 <p role="alert">{{ error() }}</p>
             }

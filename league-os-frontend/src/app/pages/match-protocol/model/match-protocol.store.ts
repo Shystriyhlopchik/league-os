@@ -1,3 +1,4 @@
+import { ConfirmDialogService } from '../../../shared/ui/notification';
 import {
     computed,
     DestroyRef,
@@ -28,6 +29,7 @@ import { cacheMatchShell } from './match-offline-shell';
 
 @Injectable()
 export class MatchProtocolStore {
+    private readonly confirmation = inject(ConfirmDialogService);
     private readonly api = inject(MatchServiceApi);
     private readonly storage = inject(MatchProtocolJournal);
     private readonly identity = inject(SessionStore);
@@ -436,9 +438,10 @@ export class MatchProtocolStore {
     async useServerVersion(): Promise<void> {
         if (
             !this.serverComparison() ||
-            !confirm(
-                'Локальная очередь будет удалена после сохранения резервного JSON. Продолжить?',
-            )
+            !(await this.confirmation.confirm(
+                 'Локальная очередь будет удалена после сохранения резервного JSON. Продолжить?',
+                 'Принять версию сервера', true,
+             ))
         )
             return;
         this.exportJournal();

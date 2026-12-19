@@ -1,0 +1,20 @@
+<section class="stack" aria-label="Уведомления">
+    @for (item of notifications.visible(); track item.id) {
+        <app-toast [item]="item" />
+    }
+</section>
+<dialog #dialog aria-labelledby="confirm-title" aria-describedby="confirm-message"
+        (cancel)="$event.preventDefault(); confirmation.finish(false)"
+        (click)="$event.target === dialog && confirmation.finish(false)">
+    @if (confirmation.current(); as request) {
+        <div class="content">
+            <h2 id="confirm-title">Подтвердите действие</h2>
+            <p id="confirm-message">{{ request.message }}</p>
+            <div class="buttons">
+                <button type="button" autofocus (click)="confirmation.finish(false)">Отмена</button>
+                <button type="button" class="accept" [class.danger]="request.danger"
+                        (click)="confirmation.finish(true)">{{ request.label }}</button>
+            </div>
+        </div>
+    }
+</dialog>

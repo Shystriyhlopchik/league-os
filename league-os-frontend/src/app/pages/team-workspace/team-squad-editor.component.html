@@ -1,34 +1,22 @@
 <section class="card squad-card">
-    <div class="section-heading">
-        <div>
+    @if (!profilePlayer() && !showAdd()) {
+        <div class="section-heading">
             <h2>Состав команды</h2>
-            <p class="hint">
-                {{
-                    loaded()
-                        ? roster().length + " игроков · максимум 12"
-                        : "Загружаем состав…"
-                }}
-            </p>
+            @if (loaded() && roster().length >= squadLimit) {
+                <span class="badge full">Состав заполнен</span>
+            } @else {
+                <button
+                    class="primary"
+                    (click)="startAdd()"
+                    [disabled]="busy() || !loaded()"
+                >
+                    + Добавить игрока
+                </button>
+            }
         </div>
-        <button
-            class="primary"
-            (click)="startAdd()"
-            [disabled]="
-                busy() || !loaded() || roster().length >= 12 || showAdd()
-            "
-        >
-            + Добавить игрока
-        </button>
-    </div>
-    <p class="hint">
-        Текущий список команды. В заявку на турнир игроки выбираются отдельно.
-        Изменения здесь сохраняются сразу.
-    </p>
+    }
     @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
-    }
-    @if (notice()) {
-        <p class="notice" role="status">{{ notice() }}</p>
     }
     @if (busy()) {
         <p class="loading" role="status">Обновляем состав…</p>
@@ -38,7 +26,7 @@
             <button (click)="reload()">Повторить загрузку состава</button>
         }
         @if (showAdd()) {
-            <section class="inset add-player">
+            <section class="add-player" #panel tabindex="-1">
                 <div class="section-heading">
                     <h3>Добавить игрока</h3>
                     <button (click)="closeAdd()">Закрыть</button>
@@ -50,6 +38,7 @@
                 <form class="row" (ngSubmit)="searchPlayers()">
                     <label class="grow"
                         >Фамилия игрока<input
+                            type="search"
                             name="search"
                             [(ngModel)]="search"
                             required
@@ -177,113 +166,221 @@
                 }
             </section>
         }
-        <div class="roster-list">
-            @for (link of roster(); track link.id) {
-                <div class="player-row">
-                    <span class="shirt-number" aria-label="Номер игрока">{{
-                        link.shirtNumber || "—"
-                    }}</span>
-                    <div class="grow">
-                        <strong
-                            >{{ link.player.lastName }}
-                            {{ link.player.firstName }}
-                            {{ link.player.middleName }}</strong
+        @if (!showAdd() && !profilePlayer()) {
+            @if (roster().length > 1) {
+                <div class="filter">
+                    <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                    >
+                        <circle cx="10" cy="10" r="7" />
+                        <path d="m15 15 6 6" />
+                    </svg>
+                    <input
+                        type="search"
+                        aria-label="Поиск по составу"
+                        placeholder="Имя, номер или амплуа"
+                        [disabled]="!!editingPlayer()"
+                        [ngModel]="query()"
+                        (ngModelChange)="query.set($event)"
+                    />
+                    @if (query()) {
+                        <small role="status"
+                            >{{ visibleRoster().length }} из
+                            {{ roster().length }}</small
                         >
-                        <span class="hint">{{
-                            link.player.birthDate
-                                ? link.player.birthDate.slice(0, 4) + " г. р."
-                                : "Дата рождения не указана"
-                        }}</span>
-                    </div>
-                    @if (link.isCaptain) {
-                        <span class="badge captain">Капитан</span>
                     }
-                    <details class="row-menu" #menu>
-                        <summary
-                            [attr.aria-label]="
-                                'Действия: ' +
-                                link.player.lastName +
-                                ' ' +
-                                link.player.firstName
+                </div>
+            }
+            @if (roster().length && ratings(); as source) {
+                <p class="rating-source">OVR · {{ source.tournament }}</p>
+            }
+            <div class="roster-list">
+                @for (row of visibleRoster(); track row.link.id) {
+                    @let link = row.link;
+                    <div class="player-row">
+                        <button
+                            #playerButton
+                            class="player"
+                            [attr.aria-label]="'Профиль игрока ' + row.name"
+                            [attr.aria-describedby]="
+                                'squad-info-' +
+                                link.id +
+                                ' squad-ovr-' +
+                                link.id
                             "
+                            (click)="openProfile(link)"
                         >
-                            Действия
-                        </summary>
-                        <div>
-                            <button (click)="openProfile(link); menu.open = false">Профиль игрока</button>
+                            <span class="avatar" aria-hidden="true">
+                                {{ row.initials }}
+                                @if (row.photo) {
+                                    <img
+                                        [src]="row.photo"
+                                        alt=""
+                                        (error)="photo.hidden = true"
+                                        (load)="photo.hidden = false"
+                                        #photo
+                                    />
+                                }
+                                <span class="shirt-number"
+                                    >№ {{ link.shirtNumber || "—" }}</span
+                                >
+                            </span>
+                            <span class="player-info">
+                                <strong>{{ row.name }}</strong>
+                                <span
+                                    class="details"
+                                    [id]="'squad-info-' + link.id"
+                                >
+                                    <span class="visually-hidden"
+                                        >Номер
+                                        {{
+                                            link.shirtNumber || "не указан"
+                                        }}</span
+                                    >
+                                    @if (link.isCaptain) {
+                                        <span class="captain">Капитан</span>
+                                    }
+                                    @if (row.position) {
+                                        <span>{{ row.position }}</span>
+                                    }
+                                    @if (link.player.birthDate) {
+                                        <span
+                                            >{{
+                                                link.player.birthDate.slice(
+                                                    0,
+                                                    4
+                                                )
+                                            }}
+                                            г. р.</span
+                                        >
+                                    }
+                                </span>
+                            </span>
+                            <span
+                                class="ovr"
+                                [id]="'squad-ovr-' + link.id"
+                                [attr.data-tier]="row.tier"
+                                [title]="
+                                    row.ovr == null
+                                        ? 'Рейтинг пока недоступен'
+                                        : 'Рейтинг среди игроков того же амплуа'
+                                "
+                            >
+                                <b>{{ row.ovr ?? "—" }}</b
+                                ><small>OVR</small>
+                            </span>
+                        </button>
+                        <details class="row-menu" name="squad-actions" #menu>
+                            <summary
+                                [attr.aria-label]="
+                                    'Действия: ' +
+                                    link.player.lastName +
+                                    ' ' +
+                                    link.player.firstName
+                                "
+                            >
+                                <span aria-hidden="true">•••</span>
+                            </summary>
+                            <div>
+                                <button
+                                    (click)="
+                                        openProfile(link); menu.open = false
+                                    "
+                                >
+                                    Профиль игрока
+                                </button>
+                                <button
+                                    (click)="startEdit(link); menu.open = false"
+                                >
+                                    Номер и капитан</button
+                                ><button
+                                    class="danger"
+                                    (click)="remove(link); menu.open = false"
+                                >
+                                    Исключить из состава
+                                </button>
+                            </div>
+                        </details>
+                    </div>
+                    @if (editingPlayer()?.id === link.id) {
+                        <form
+                            class="inset row"
+                            (ngSubmit)="update(link, editCaptain, editNumber)"
+                        >
+                            <label
+                                >Номер<input
+                                    name="editNumber"
+                                    type="number"
+                                    inputmode="numeric"
+                                    min="1"
+                                    max="99"
+                                    required
+                                    [(ngModel)]="editNumber"
+                            /></label>
+                            <label class="check"
+                                ><input
+                                    name="editCaptain"
+                                    type="checkbox"
+                                    [(ngModel)]="editCaptain"
+                                />Игровой капитан</label
+                            >
                             <button
-                                (click)="startEdit(link); menu.open = false"
+                                class="primary"
+                                [disabled]="
+                                    !editNumber ||
+                                    editNumber < 1 ||
+                                    editNumber > 99
+                                "
                             >
-                                Номер и капитан</button
-                            ><button
-                                class="danger"
-                                (click)="remove(link); menu.open = false"
-                            >
-                                Исключить из состава
+                                Сохранить
+                            </button>
+                            <button type="button" (click)="cancelEdit()">
+                                Отмена
+                            </button>
+                        </form>
+                    }
+                } @empty {
+                    @if (roster().length) {
+                        <div class="empty-state">
+                            <h3>Игроки не найдены</h3>
+                            <button (click)="query.set('')">
+                                Сбросить поиск
                             </button>
                         </div>
-                    </details>
-                </div>
-                @if (editingPlayer()?.id === link.id) {
-                    <form
-                        class="inset row"
-                        (ngSubmit)="update(link, editCaptain, editNumber)"
-                    >
-                        <label
-                            >Номер<input
-                                name="editNumber"
-                                type="number"
-                                min="1"
-                                max="99"
-                                required
-                                [(ngModel)]="editNumber"
-                        /></label>
-                        <label class="check"
-                            ><input
-                                name="editCaptain"
-                                type="checkbox"
-                                [(ngModel)]="editCaptain"
-                            />Игровой капитан</label
-                        >
-                        <button
-                            class="primary"
-                            [disabled]="
-                                !editNumber || editNumber < 1 || editNumber > 99
-                            "
-                        >
-                            Сохранить
-                        </button>
-                        <button type="button" (click)="cancelEdit()">
-                            Отмена
-                        </button>
-                    </form>
+                    } @else if (loaded()) {
+                        <div class="empty-state">
+                            <h3>Добавьте первого игрока</h3>
+                            <p class="hint">
+                                Создатель команды не добавляется в состав
+                                автоматически. Найдите себя и остальных игроков
+                                через «Добавить игрока».
+                            </p>
+                        </div>
+                    }
                 }
-            } @empty {
-                @if (loaded()) {
-                    <div class="empty-state">
-                        <h3>Добавьте первого игрока</h3>
-                        <p class="hint">
-                            Создатель команды не добавляется в состав
-                            автоматически.<br />Найдите себя и остальных игроков
-                            через «Добавить игрока».
-                        </p>
-                    </div>
-                }
+            </div>
+            @if (loaded() && roster().length >= squadLimit) {
+                <p class="hint">
+                    Чтобы добавить игрока, сначала освободите место в составе.
+                </p>
             }
-        </div>
-        @if (loaded() && roster().length >= 12) {
-            <p class="hint">
-                В составе 12 игроков. Чтобы добавить другого, сначала исключите
-                одного из текущего списка.
-            </p>
         }
     </fieldset>
     @if (profilePlayer(); as link) {
-        <app-player-profile-editor
-            [communityId]="communityId()" [teamId]="teamId()" [playerId]="link.playerId"
-            (closed)="profilePlayer.set(null)" (changed)="reload()"
-            (busyChanged)="onProfileBusy($event)"
-        />
+        <div #panel tabindex="-1">
+            <app-player-profile-editor
+                [communityId]="communityId()"
+                [teamId]="teamId()"
+                [playerId]="link.playerId"
+                (closed)="returnToRoster(link)"
+                (changed)="reload()"
+                (busyChanged)="onProfileBusy($event)"
+            />
+        </div>
     }
     <details class="inset">
         <summary>Чем состав отличается от заявки?</summary>

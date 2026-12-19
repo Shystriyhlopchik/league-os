@@ -8,6 +8,10 @@ export interface MatchProtocol {
 }
 
 export interface MatchProtocolMatch {
+    durationMinutes?: number;
+    result?: {
+        penalties: { home: number; away: number } | null;
+    };
     postponed?: boolean;
     postponementReason?: string | null;
     id: number;

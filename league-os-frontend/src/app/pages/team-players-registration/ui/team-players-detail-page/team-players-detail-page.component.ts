@@ -1,3 +1,4 @@
+import { ConfirmDialogService } from '../../../../shared/ui/notification';
 import {Component, computed, inject, OnInit, signal} from '@angular/core';
 import {ActivatedRoute, RouterLink} from '@angular/router';
 import { TeamPlayersDetailStore } from '../../model/team-players-detail.store';
@@ -19,6 +20,7 @@ const ALLOWED_PLAYER_PHOTO_TYPES = new Set([
     providers: [TeamPlayersDetailStore],
 })
 export class TeamPlayersDetailPageComponent implements OnInit {
+    private readonly confirmation = inject(ConfirmDialogService);
     private readonly route = inject(ActivatedRoute);
     private readonly fb = inject(FormBuilder);
 
@@ -84,16 +86,17 @@ export class TeamPlayersDetailPageComponent implements OnInit {
         });
     }
 
-    removePlayer(teamPlayer: TeamPlayer): void {
+    async removePlayer(teamPlayer: TeamPlayer): Promise<void> {
         if (this.store.deletingPlayerId() !== null) {
             return;
         }
 
         const playerName = this.getPlayerFullName(teamPlayer);
         if (
-            !confirm(
-                `Удалить игрока «${playerName}» из состава команды? Исторические данные матчей сохранятся.`,
-            )
+            !(await this.confirmation.confirm(
+                 `Удалить игрока «${playerName}» из состава команды? Исторические данные матчей сохранятся.`,
+                 'Исключить', true,
+             ))
         ) {
             return;
         }
