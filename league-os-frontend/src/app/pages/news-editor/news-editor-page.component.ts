@@ -12,9 +12,23 @@ import {
 import { Community } from '../../entities/community/community.api';
 import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
 
+import { RichTextEditorComponent } from '../../shared/ui/rich-text-editor/rich-text-editor.component';
+import { NewsContentViewComponent } from '../../shared/ui/rich-text-editor/news-content-view.component';
+import {
+    NewsContentBlock,
+    blockError,
+    plainText,
+} from '../../shared/ui/rich-text-editor/blocks';
+
 @Component({
     selector: 'app-news-editor-page',
-    imports: [ReactiveFormsModule, PageHeaderComponent],
+    host: { '(window:beforeunload)': 'beforeUnload($event)' },
+    imports: [
+        ReactiveFormsModule,
+        PageHeaderComponent,
+        RichTextEditorComponent,
+        NewsContentViewComponent,
+    ],
     templateUrl: './news-editor-page.component.html',
     styleUrl: './news-editor-page.component.scss',
 })
@@ -44,18 +58,46 @@ export class NewsEditorPageComponent implements OnInit, OnDestroy {
     private localPreviewUrl: string | null = null;
     private coverUrl: string | null = null;
 
+    readonly uploading = signal(false);
+    readonly preview = signal(false);
+    readonly uploadImage = (file: File) =>
+        this.api.uploadCover(file, this.communityId());
+
     readonly form = this.fb.nonNullable.group({
         title: [
             '',
             [
                 Validators.required,
                 Validators.minLength(3),
+                Validators.pattern(/^\s*\S[\s\S]+\S\s*$/),
                 Validators.maxLength(180),
             ],
         ],
         slug: ['', [Validators.maxLength(200)]],
         excerpt: ['', [Validators.maxLength(500)]],
-        content: ['', [Validators.required, Validators.maxLength(50000)]],
+        isFeatured: false,
+        featuredOrder: [
+            0,
+            [
+                Validators.required,
+                Validators.min(0),
+                Validators.max(99),
+                Validators.pattern(/^\d+$/),
+            ],
+        ],
+        blocks: this.fb.nonNullable.control<readonly NewsContentBlock[]>(
+            [{ type: 'text', text: '' }],
+            (control) => {
+                const blocks: readonly NewsContentBlock[] = control.value;
+                if (!blocks.length || blocks.some(blockError))
+                    return { incomplete: true };
+                return blocks.length > 100 ||
+                    plainText(blocks).length > 50000 ||
+                    JSON.stringify(blocks).length > 150000
+                    ? { tooLong: true }
+                    : null;
+            },
+        ),
         vkTitle: ['', Validators.maxLength(180)],
         vkText: ['', Validators.maxLength(12000)],
     });
@@ -115,7 +157,11 @@ export class NewsEditorPageComponent implements OnInit, OnDestroy {
                         title: news.title,
                         slug: news.slug,
                         excerpt: news.excerpt ?? '',
-                        content: news.content,
+                        blocks: news.blocks?.length
+                            ? news.blocks
+                            : [{ type: 'text', text: news.content }],
+                        isFeatured: news.isFeatured ?? false,
+                        featuredOrder: news.featuredOrder ?? 0,
                         vkTitle: news.vkTitle ?? '',
                         vkText: news.vkText ?? '',
                     });
@@ -137,10 +183,45 @@ export class NewsEditorPageComponent implements OnInit, OnDestroy {
             });
     }
 
+    resetInvalidOrder() {
+        if (
+            !this.form.controls.isFeatured.value &&
+            this.form.controls.featuredOrder.invalid
+        )
+            this.form.controls.featuredOrder.setValue(0);
+    }
+
+    updateBlocks(blocks: readonly NewsContentBlock[]) {
+        this.form.controls.blocks.setValue(blocks);
+        this.form.controls.blocks.markAsDirty();
+    }
+
+    canLeave() {
+        return (
+            !this.saving() &&
+            !this.uploading() &&
+            (!this.form.dirty ||
+                window.confirm('Закрыть новость без сохранения изменений?'))
+        );
+    }
+
+    beforeUnload(event: BeforeUnloadEvent) {
+        if (this.form.dirty || this.uploading() || this.saving()) {
+            event.preventDefault();
+            event.returnValue = '';
+        }
+    }
+
     save(publishAfterSave: boolean): void {
         this.form.markAllAsTouched();
+        if (this.form.invalid) {
+            this.error.set(
+                'Проверьте выделенные поля и блоки перед сохранением.',
+            );
+            return;
+        }
         if (
-            this.form.invalid ||
+            this.uploading() ||
             this.saving() ||
             !this.communityId() ||
             this.vkBusy()
@@ -151,7 +232,19 @@ export class NewsEditorPageComponent implements OnInit, OnDestroy {
         const value = this.form.getRawValue();
         const basePayload: SaveNewsRequest = {
             title: value.title.trim(),
-            content: value.content.trim(),
+            content: plainText(value.blocks),
+            blocks: value.blocks.map((block) =>
+                block.type === 'list'
+                    ? {
+                          ...block,
+                          items: block.items
+                              .map((i) => i.trim())
+                              .filter(Boolean),
+                      }
+                    : block,
+            ),
+            isFeatured: value.isFeatured,
+            featuredOrder: value.featuredOrder,
             slug: value.slug.trim() || undefined,
             excerpt: value.excerpt.trim() || undefined,
             communityId: this.communityId(),
@@ -189,6 +282,7 @@ export class NewsEditorPageComponent implements OnInit, OnDestroy {
             )
             .subscribe({
                 next: (news: News) => {
+                    this.saving.set(false);
                     this.published.set(news.status === 'published');
                     this.slugLocked.set(news.slugLocked ?? false);
                     this.form.patchValue({ slug: news.slug });

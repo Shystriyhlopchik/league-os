@@ -1,13 +1,14 @@
-import {Component, computed, inject, signal} from '@angular/core';
-import {ActivatedRoute} from '@angular/router';
-import {NewsApiService} from '../../entities/news/api/news.api.service';
-import {NewsDetailVm} from '../../entities/news/model/news-detail.vm';
-import {finalize, switchMap} from 'rxjs';
-import {DatePipe} from '@angular/common';
+import { NewsContentViewComponent } from '../../shared/ui/rich-text-editor/news-content-view.component';
+import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { NewsApiService } from '../../entities/news/api/news.api.service';
+import { NewsDetailVm } from '../../entities/news/model/news-detail.vm';
+import { finalize, switchMap } from 'rxjs';
+import { DatePipe } from '@angular/common';
 
 @Component({
     selector: 'app-news-detail',
-    imports: [DatePipe],
+    imports: [DatePipe, NewsContentViewComponent],
     templateUrl: './news-detail.component.html',
     styleUrl: './news-detail.component.scss',
 })

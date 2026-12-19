@@ -19,6 +19,8 @@ export function mapNewsToDetailVm(news: News): NewsDetailVm {
         title: news.title,
         slug: news.slug,
         content: news.content,
+        excerpt: news.excerpt,
+        blocks: news.blocks,
         publishedAt: news.publishedAt ?? news.createdAt ?? '',
         imageUrl: news.coverUrl ?? null,
         imageAlt: news.title,

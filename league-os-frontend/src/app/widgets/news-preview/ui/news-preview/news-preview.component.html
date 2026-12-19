@@ -1,52 +1,93 @@
-<section class="news-preview" [class.news-preview--page]="variant() === 'page'">
-    @if (isLoading()) {
-        <div class="news-preview__empty">Загрузка новостей...</div>
-    } @else if (error()) {
-        <div class="news-preview__empty">{{ error() }}</div>
-    } @else if (isEmpty()) {
-        <div class="news-preview__empty">Новостей пока нет.</div>
-    } @else {
-        <div
-            class="news-preview__grid"
-            [class.news-preview__grid--single]="news().length === 1"
-        >
-            @if (news()[0]; as featuredNews) {
+@let selection = store.selection();
+@let archive = variant() === 'page';
+<section
+    class="news-preview"
+    [class.news-preview--page]="archive"
+    [attr.aria-busy]="store.isLoading()"
+>
+    @if (archive && store.news().length) {
+        <div class="archive">
+            @for (item of store.news(); track item.id) {
                 <app-news-card
-                    class="news-preview__featured"
-                    [news]="featuredNews"
-                    variant="large"
+                    [news]="item"
+                    [variant]="$first ? 'large' : 'small'"
                 />
             }
-
-            @if (news().length > 1) {
-                <div class="news-preview__side-list">
-                    @for (item of sideNews(); track item.id) {
-                        <app-news-card
-                            class="news-preview__side-item"
-                            [news]="item"
-                            variant="small"
-                        />
-                    }
-                </div>
-            }
-            @if (remainingNews().length) {
-                <div class="news-preview__remaining">
-                    @for (item of remainingNews(); track item.id) {
-                        <app-news-card [news]="item" variant="small" />
-                    }
-                </div>
-            }
         </div>
-
-        <!--        @if (variant() === 'page') {-->
-        <!--            <button-->
-        <!--                class="news-preview__more"-->
-        <!--                type="button"-->
-        <!--                [disabled]="isLoading()"-->
-        <!--                (click)="loadMore()"-->
-        <!--            >-->
-        <!--                {{ isLoading() ? 'Загрузка...' : 'Показать ещё' }}-->
-        <!--            </button>-->
-        <!--        }-->
+        @if (store.hasMore() && !store.error() && !store.isLoading()) {
+            <button type="button" class="more" (click)="load()">
+                Показать ещё
+            </button>
+        }
+    } @else if (
+        !archive && (selection.featured.length || selection.feed.length)
+    ) {
+        <div class="editorial" [class.only-feed]="!selection.featured.length">
+            @if (selection.featured.length) {
+                <div class="highlights">
+                    @for (item of selection.featured; track item.id) {
+                        <a
+                            class="story"
+                            [class.lead]="$first"
+                            [routerLink]="['/news', item.slug]"
+                        >
+                            <div class="meta">
+                                @if ($first) {
+                                    <span>В центре внимания</span>
+                                }
+                                <time [attr.datetime]="item.publishedAt">{{
+                                    item.publishedAt || item.createdAt
+                                        | date: 'd MMMM y'
+                                }}</time>
+                            </div>
+                            <h3>{{ item.title }}</h3>
+                            <div class="cover">
+                                @if (
+                                    item.coverUrl &&
+                                    !failedImages().has(item.id)
+                                ) {
+                                    <img
+                                        [src]="item.coverUrl"
+                                        alt=""
+                                        (error)="imageFailed(item.id)"
+                                        loading="lazy"
+                                    />
+                                } @else {
+                                    <img
+                                        class="fallback"
+                                        src="brand/logos/stacked_white.svg"
+                                        alt=""
+                                    />
+                                }
+                            </div>
+                            @if (item.excerpt) {
+                                <p>{{ item.excerpt }}</p>
+                            }
+                        </a>
+                    }
+                </div>
+            }
+            <aside aria-labelledby="feed-heading">
+                <h3 id="feed-heading">Лента новостей</h3>
+                @for (item of selection.feed; track item.id) {
+                    <a class="entry" [routerLink]="['/news', item.slug]">
+                        <time [attr.datetime]="item.publishedAt">{{
+                            item.publishedAt || item.createdAt | date: 'd MMM y'
+                        }}</time>
+                        <span>{{ item.title }}</span>
+                    </a>
+                }
+                <a class="more" routerLink="/news">Все новости</a>
+            </aside>
+        </div>
+    } @else if (!store.error() && !store.isLoading()) {
+        <p>Новостей пока нет.</p>
+    }
+    @if (store.isLoading()) {
+        <p role="status">Загружаем новости…</p>
+    }
+    @if (store.error()) {
+        <p role="alert">Не удалось загрузить новости</p>
+        <button class="more" type="button" (click)="load()">Повторить</button>
     }
 </section>

@@ -103,7 +103,7 @@ describe('NewsEditorPageComponent', () => {
         });
         page.form.patchValue({
             title: news.title,
-            content: news.content,
+            blocks: [{ type: 'text', text: news.content }],
             slug: news.slug,
             vkText: 'Анонс',
         });
@@ -161,7 +161,10 @@ describe('NewsEditorPageComponent', () => {
 
     it('does not create another article when publishing the first saved draft failed', () => {
         const page = fixture.componentInstance;
-        page.form.patchValue({ title: news.title, content: news.content });
+        page.form.patchValue({
+            title: news.title,
+            blocks: [{ type: 'text', text: news.content }],
+        });
         api.publish.and.returnValue(
             throwError(() => ({ error: { message: 'Ошибка публикации' } })),
         );
@@ -271,5 +274,42 @@ describe('NewsEditorPageComponent', () => {
         expect(page.notice()).toContain('Пост не создан');
         expect(api.sendVk).not.toHaveBeenCalled();
         expect(page.vkConnection()?.publicationVerified).toBeFalse();
+    });
+
+    it('saves priority and structured content with a plain fallback', () => {
+        const page = ready();
+        page.form.patchValue({ isFeatured: true, featuredOrder: 2 });
+        page.updateBlocks([
+            { type: 'heading', text: 'Итоги' },
+            { type: 'list', items: ['Один', '', 'Два'] },
+        ]);
+        expect(page.form.dirty).toBeTrue();
+        page.save(false);
+        const dto = api.update.calls.mostRecent().args[1];
+        expect(dto.isFeatured).toBeTrue();
+        expect(dto.featuredOrder).toBe(2);
+        expect(dto.blocks?.[1]).toEqual({
+            type: 'list',
+            items: ['Один', 'Два'],
+        });
+        expect(dto.content).toBe('Итоги\n\n• Один\n• Два');
+    });
+
+    it('rejects invalid media and priority before saving', () => {
+        const page = ready();
+        page.updateBlocks([
+            { type: 'video', url: 'https://example.org/video-12_123' },
+        ]);
+        page.save(false);
+        expect(api.update).not.toHaveBeenCalled();
+        page.updateBlocks([
+            { type: 'image', url: 'https://example.org/image.jpg', alt: '' },
+        ]);
+        page.save(false);
+        expect(api.update).not.toHaveBeenCalled();
+        page.updateBlocks([{ type: 'text', text: 'Статья' }]);
+        page.form.patchValue({ isFeatured: true, featuredOrder: 100 });
+        page.save(false);
+        expect(api.update).not.toHaveBeenCalled();
     });
 });

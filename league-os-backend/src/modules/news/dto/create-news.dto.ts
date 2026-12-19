@@ -1,4 +1,7 @@
 import {
+  IsBoolean,
+  IsArray,
+  Max,
   IsInt,
   IsOptional,
   IsString,
@@ -7,7 +10,23 @@ import {
   Min,
 } from 'class-validator';
 
+import type { NewsContentBlock } from '../news-blocks';
+
 export class CreateNewsDto {
+  @IsOptional()
+  @IsBoolean()
+  isFeatured?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(99)
+  featuredOrder?: number;
+
+  @IsOptional()
+  @IsArray()
+  blocks?: NewsContentBlock[] | null;
+
   @IsOptional()
   @IsInt()
   @Min(1)

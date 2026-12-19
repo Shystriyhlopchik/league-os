@@ -5,7 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, Repository } from 'typeorm';
+import { validBlocks } from './news-blocks';
+import { FindOptionsWhere, In, Not, Repository } from 'typeorm';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -21,6 +22,42 @@ export class NewsService {
     private readonly newsRepository: Repository<NewsEntity>,
   ) {}
 
+  async findHomeSelection() {
+    const select = {
+      id: true,
+      title: true,
+      slug: true,
+      excerpt: true,
+      coverUrl: true,
+      publishedAt: true,
+      createdAt: true,
+    };
+    const recent = {
+      publishedAt: 'DESC',
+      createdAt: 'DESC',
+      id: 'DESC',
+    } as const;
+    const featured = await this.newsRepository.find({
+      select,
+      where: { status: 'published', isFeatured: true },
+      order: { featuredOrder: 'ASC', ...recent },
+      take: 5,
+    });
+    // Any featured items beyond the five available slots stay eligible for the feed.
+    const feed = await this.newsRepository.find({
+      select,
+      where: {
+        status: 'published',
+        ...(featured.length
+          ? { id: Not(In(featured.map((item) => item.id))) }
+          : {}),
+      },
+      order: recent,
+      take: 10,
+    });
+    return { featured, feed };
+  }
+
   findPublished(query: ListNewsQueryDto) {
     return this.newsRepository.find({
       where: { status: 'published' },
@@ -35,7 +72,7 @@ export class NewsService {
         createdAt: true,
         updatedAt: true,
       },
-      order: { publishedAt: 'DESC', createdAt: 'DESC' },
+      order: { publishedAt: 'DESC', createdAt: 'DESC', id: 'DESC' },
       skip: (query.page - 1) * query.limit,
       take: query.limit,
     });
@@ -186,6 +223,19 @@ export class NewsService {
 
   private normalize(dto: UpdateNewsDto): Partial<NewsEntity> {
     const result: Partial<NewsEntity> = {};
+    if (dto.isFeatured != null) result.isFeatured = dto.isFeatured;
+    if (dto.featuredOrder != null) result.featuredOrder = dto.featuredOrder;
+    if (dto.blocks != null) {
+      if (!validBlocks(dto.blocks) || !dto.content?.trim()) {
+        throw new BadRequestException(
+          'Проверьте содержимое блоков, подписи и ссылки на медиа',
+        );
+      }
+      result.blocks = dto.blocks;
+    } else if (dto.content !== undefined) {
+      // A plain-text edit from a legacy client must not leave stale blocks on screen.
+      result.blocks = null;
+    }
     if (dto.title !== undefined) result.title = dto.title.trim();
     if (dto.excerpt !== undefined) result.excerpt = dto.excerpt.trim() || null;
     if (dto.content !== undefined) result.content = dto.content.trim();
@@ -309,6 +359,7 @@ export class NewsService {
       slug: news.slug,
       excerpt: news.excerpt,
       content: news.content,
+      blocks: news.blocks,
       coverUrl: news.coverUrl,
       publishedAt: news.publishedAt,
     };

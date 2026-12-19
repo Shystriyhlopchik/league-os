@@ -39,6 +39,12 @@
                     <div class="news-item__content">
                         <div class="news-item__heading">
                             <strong>{{ item.title }}</strong>
+                            @if (item.isFeatured) {
+                                <span class="status--published"
+                                    >Главная · приоритет
+                                    {{ item.featuredOrder ?? 0 }}</span
+                                >
+                            }
                             <span
                                 [class.status--published]="
                                     item.status === 'published'

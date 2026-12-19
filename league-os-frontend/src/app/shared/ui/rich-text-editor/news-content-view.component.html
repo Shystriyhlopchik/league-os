@@ -1,0 +1,118 @@
+@if (blocks().length) {
+    @for (block of blocks(); track $index) {
+        @switch (block.type) {
+            @case ('text') {
+                <p>{{ block.text }}</p>
+            }
+            @case ('heading') {
+                <h2>{{ block.text }}</h2>
+            }
+            @case ('image') {
+                @if (imageUrl(block.url)) {
+                    <figure class="article-media">
+                        <a
+                            [href]="block.url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            <img
+                                [src]="block.url"
+                                [alt]="block.alt"
+                                width="1200"
+                                height="800"
+                                loading="lazy"
+                            />
+                        </a>
+                        @if (block.caption) {
+                            <figcaption>{{ block.caption }}</figcaption>
+                        }
+                    </figure>
+                }
+            }
+            @case ('gallery') {
+                <div class="article-block-gallery">
+                    @for (image of block.images; track $index) {
+                        @if (imageUrl(image.url)) {
+                            <figure>
+                                <a
+                                    [href]="image.url"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    <img
+                                        [src]="image.url"
+                                        [alt]="image.alt"
+                                        width="800"
+                                        height="600"
+                                        loading="lazy"
+                                    />
+                                </a>
+                                @if (image.caption) {
+                                    <figcaption>{{ image.caption }}</figcaption>
+                                }
+                            </figure>
+                        }
+                    }
+                </div>
+            }
+            @case ('video') {
+                <figure class="article-video">
+                    @if (videos().get(block.url); as safeVideoUrl) {
+                        <iframe
+                            [src]="safeVideoUrl"
+                            title="Видео ВКонтакте"
+                            loading="lazy"
+                            allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                            allowfullscreen
+                        ></iframe>
+                    } @else {
+                        <button
+                            type="button"
+                            class="video-placeholder"
+                            (click)="loadVideo(block.url)"
+                        >
+                            <span aria-hidden="true">▶</span>
+                            <b>Смотреть видео ВКонтакте</b>
+                            <small>Плеер загрузится после нажатия</small>
+                        </button>
+                    }
+                    @if (block.caption) {
+                        <figcaption>{{ block.caption }}</figcaption>
+                    }
+                </figure>
+            }
+            @case ('list') {
+                <ul class="article-list">
+                    @for (listItem of block.items; track $index) {
+                        <li>{{ listItem }}</li>
+                    }
+                </ul>
+            }
+            @case ('quote') {
+                <blockquote class="article-quote">
+                    <p>{{ block.text }}</p>
+                    @if (block.author) {
+                        <cite>{{ block.author }}</cite>
+                    }
+                </blockquote>
+            }
+            @case ('link') {
+                @if (httpsUrl(block.url)) {
+                    <div class="article-links">
+                        <a
+                            [href]="block.url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            <span>{{ block.label }}</span>
+                            @if (block.description) {
+                                <small>{{ block.description }}</small>
+                            }
+                            <span aria-hidden="true">↗</span>
+                        </a>
+                    </div>
+                }
+            }
+        }
+    }
+}

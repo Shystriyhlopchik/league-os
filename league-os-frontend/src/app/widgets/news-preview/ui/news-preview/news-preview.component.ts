@@ -1,40 +1,32 @@
-import { Component, computed, effect, inject, input } from '@angular/core';
+import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { NewsCardComponent } from '../../../../entities/news/ui/news-card/news-card.component';
 import { NewsPreviewStore } from '../../model/news-preview.store';
 
 @Component({
     selector: 'app-news-preview',
-    imports: [NewsCardComponent],
+    imports: [NewsCardComponent, DatePipe, RouterLink],
     providers: [NewsPreviewStore],
     templateUrl: './news-preview.component.html',
     styleUrl: './news-preview.component.scss',
 })
-export class NewsPreviewComponent {
-    private readonly store = inject(NewsPreviewStore);
+export class NewsPreviewComponent implements OnInit {
+    readonly store = inject(NewsPreviewStore);
     readonly variant = input<'preview' | 'page'>('preview');
+    readonly limit = input(6);
+    readonly failedImages = signal(new Set<number>());
 
-    readonly limit = input(5);
-
-    readonly news = this.store.news;
-    readonly sideNews = computed(() =>
-        this.variant() === 'page'
-            ? this.news().slice(1)
-            : this.news().slice(1, 4),
-    );
-    readonly remainingNews = computed(() =>
-        this.variant() === 'page' ? [] : this.news().slice(4),
-    );
-    readonly isLoading = this.store.isLoading;
-    readonly isEmpty = this.store.isEmpty;
-    readonly error = this.store.error;
-
-    constructor() {
-        effect(() => {
-            this.store.loadLatest(this.limit());
-        });
+    ngOnInit() {
+        this.load();
     }
 
-    loadMore(): void {
-        this.store.loadMore(this.limit());
+    load() {
+        if (this.variant() === 'page') this.store.loadMore(this.limit());
+        else this.store.loadHome();
+    }
+
+    imageFailed(id: number) {
+        this.failedImages.update((ids) => new Set(ids).add(id));
     }
 }

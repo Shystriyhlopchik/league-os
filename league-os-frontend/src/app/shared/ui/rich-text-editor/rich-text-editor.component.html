@@ -1,0 +1,489 @@
+<fieldset class="content-builder" [disabled]="!!uploadingKey()">
+    <legend>Блоки публикации</legend>
+    <p class="builder-help">
+        Добавляйте текст, фотографии, галереи и видео в нужном порядке. Для
+        видео вставьте ссылку вида <code>https://vk.com/video-123_456</code>.
+        Фото до 5 МБ в PNG, JPEG или WebP.
+    </p>
+
+    <div class="block-toolbar" aria-label="Добавить блок">
+        <button type="button" class="primary" (click)="toggleBlockMenu(-1)">
+            + Добавить блок
+        </button>
+        <span>Новый блок будет добавлен в конец публикации</span>
+    </div>
+    @if (blockMenuAt() === -1) {
+        <div class="block-type-menu" aria-label="Выберите тип блока">
+            <button type="button" (click)="insertBlock('text')">Текст</button>
+            <button type="button" (click)="insertBlock('heading')">
+                Подзаголовок
+            </button>
+            <button type="button" (click)="insertBlock('image')">
+                Изображение
+            </button>
+            <button type="button" (click)="insertBlock('gallery')">
+                Галерея
+            </button>
+            <button type="button" (click)="insertBlock('video')">
+                Видео VK
+            </button>
+            <button type="button" (click)="insertBlock('list')">Список</button>
+            <button type="button" (click)="insertBlock('quote')">Цитата</button>
+            <button type="button" (click)="insertBlock('link')">Ссылка</button>
+        </div>
+    }
+
+    @if (uploadError()) {
+        <p class="block-error" role="alert">{{ uploadError() }}</p>
+    }
+    <div class="content-block-list">
+        @for (block of blocks(); track $index; let index = $index) {
+            <article
+                class="content-block-editor"
+                [class.is-collapsed]="collapsedBlocks().has(index)"
+                [class.is-dragging]="draggedIndex() === index"
+                (dragend)="draggedIndex.set(null)"
+                (dragover)="$event.preventDefault()"
+                (drop)="$event.preventDefault(); dropBlock(index)"
+            >
+                <header>
+                    <b
+                        ><span
+                            [draggable]="!uploadingKey()"
+                            (dragstart)="startDragging(index)"
+                            class="drag-handle"
+                            title="Перетащите блок"
+                            aria-hidden="true"
+                            >⠿</span
+                        >{{ index + 1 }} / {{ blockLabel(block.type) }}</b
+                    >
+                    <div>
+                        <button
+                            type="button"
+                            title="Переместить выше"
+                            [disabled]="$first"
+                            (click)="moveBlock(index, -1)"
+                        >
+                            ↑
+                        </button>
+                        <button
+                            type="button"
+                            title="Переместить ниже"
+                            [disabled]="$last"
+                            (click)="moveBlock(index, 1)"
+                        >
+                            ↓
+                        </button>
+                        <button type="button" (click)="duplicateBlock(index)">
+                            Дублировать
+                        </button>
+                        <button type="button" (click)="toggleBlock(index)">
+                            {{
+                                collapsedBlocks().has(index)
+                                    ? 'Развернуть'
+                                    : 'Свернуть'
+                            }}
+                        </button>
+                        <button
+                            type="button"
+                            class="danger"
+                            (click)="removeBlock(index)"
+                        >
+                            Удалить
+                        </button>
+                    </div>
+                </header>
+
+                @if (!collapsedBlocks().has(index)) {
+                    @switch (block.type) {
+                        @case ('text') {
+                            <label
+                                ><span>Текст</span
+                                ><textarea
+                                    rows="6"
+                                    [value]="block.text"
+                                    (input)="
+                                        updateBlock(
+                                            index,
+                                            'text',
+                                            $any($event.target).value
+                                        )
+                                    "
+                                ></textarea>
+                            </label>
+                        }
+                        @case ('heading') {
+                            <label
+                                ><span>Подзаголовок</span
+                                ><input
+                                    [value]="block.text"
+                                    (input)="
+                                        updateBlock(
+                                            index,
+                                            'text',
+                                            $any($event.target).value
+                                        )
+                                    "
+                            /></label>
+                        }
+                        @case ('image') {
+                            <div class="block-fields">
+                                @if (imageUrl(block.url)) {
+                                    <img
+                                        class="thumb"
+                                        [src]="block.url"
+                                        alt=""
+                                    />
+                                }
+                                <label
+                                    ><span>Адрес изображения</span
+                                    ><input
+                                        [value]="block.url"
+                                        (input)="
+                                            updateBlock(
+                                                index,
+                                                'url',
+                                                $any($event.target).value
+                                            )
+                                        "
+                                /></label>
+                                <label
+                                    ><span>Описание для доступности</span
+                                    ><input
+                                        [value]="block.alt"
+                                        (input)="
+                                            updateBlock(
+                                                index,
+                                                'alt',
+                                                $any($event.target).value
+                                            )
+                                        "
+                                /></label>
+                                <label
+                                    ><span>Подпись</span
+                                    ><input
+                                        [value]="block.caption"
+                                        (input)="
+                                            updateBlock(
+                                                index,
+                                                'caption',
+                                                $any($event.target).value
+                                            )
+                                        "
+                                /></label>
+                                <label class="admin-upload-button"
+                                    >{{
+                                        uploadingKey() === 'block:' + index
+                                            ? 'Загружаем…'
+                                            : 'Загрузить файл'
+                                    }}<input
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        [disabled]="uploadingKey() !== ''"
+                                        (change)="
+                                            uploadBlockImage($event, index)
+                                        "
+                                /></label>
+                            </div>
+                        }
+                        @case ('gallery') {
+                            <div class="gallery-editor">
+                                @for (
+                                    image of block.images;
+                                    track $index;
+                                    let imageIndex = $index
+                                ) {
+                                    <div class="gallery-editor-item">
+                                        <b>Фото {{ imageIndex + 1 }}</b>
+                                        @if (imageUrl(image.url)) {
+                                            <img
+                                                class="thumb"
+                                                [src]="image.url"
+                                                alt=""
+                                            />
+                                        }
+                                        <label
+                                            ><span>Адрес</span
+                                            ><input
+                                                [value]="image.url"
+                                                (input)="
+                                                    updateGalleryImage(
+                                                        index,
+                                                        imageIndex,
+                                                        'url',
+                                                        $any($event.target)
+                                                            .value
+                                                    )
+                                                "
+                                        /></label>
+                                        <label
+                                            ><span>Описание</span
+                                            ><input
+                                                [value]="image.alt"
+                                                (input)="
+                                                    updateGalleryImage(
+                                                        index,
+                                                        imageIndex,
+                                                        'alt',
+                                                        $any($event.target)
+                                                            .value
+                                                    )
+                                                "
+                                        /></label>
+                                        <label
+                                            ><span>Подпись</span
+                                            ><input
+                                                [value]="image.caption"
+                                                (input)="
+                                                    updateGalleryImage(
+                                                        index,
+                                                        imageIndex,
+                                                        'caption',
+                                                        $any($event.target)
+                                                            .value
+                                                    )
+                                                "
+                                        /></label>
+                                        <div class="gallery-editor-actions">
+                                            <label class="admin-upload-button"
+                                                >{{
+                                                    uploadingKey() ===
+                                                    'gallery:' +
+                                                        index +
+                                                        ':' +
+                                                        imageIndex
+                                                        ? 'Загружаем…'
+                                                        : 'Загрузить'
+                                                }}<input
+                                                    type="file"
+                                                    accept="image/jpeg,image/png,image/webp"
+                                                    [disabled]="
+                                                        uploadingKey() !== ''
+                                                    "
+                                                    (change)="
+                                                        uploadGalleryImage(
+                                                            $event,
+                                                            index,
+                                                            imageIndex
+                                                        )
+                                                    "
+                                            /></label>
+                                            <button
+                                                type="button"
+                                                (click)="
+                                                    removeGalleryImage(
+                                                        index,
+                                                        imageIndex
+                                                    )
+                                                "
+                                            >
+                                                Удалить фото
+                                            </button>
+                                        </div>
+                                    </div>
+                                }
+                                <button
+                                    type="button"
+                                    class="add-gallery-image"
+                                    (click)="addGalleryImage(index)"
+                                >
+                                    + Добавить фотографию
+                                </button>
+                            </div>
+                        }
+                        @case ('video') {
+                            <div class="block-fields">
+                                <label
+                                    ><span>Ссылка на видео ВКонтакте</span
+                                    ><input
+                                        [value]="block.url"
+                                        placeholder="https://vk.com/video-123_456"
+                                        (input)="
+                                            updateBlock(
+                                                index,
+                                                'url',
+                                                $any($event.target).value
+                                            )
+                                        "
+                                /></label>
+                                <label
+                                    ><span>Подпись</span
+                                    ><input
+                                        [value]="block.caption"
+                                        (input)="
+                                            updateBlock(
+                                                index,
+                                                'caption',
+                                                $any($event.target).value
+                                            )
+                                        "
+                                /></label>
+                            </div>
+                        }
+                        @case ('list') {
+                            <label
+                                ><span>Пункты — по одному на строке</span
+                                ><textarea
+                                    rows="6"
+                                    [value]="block.items.join('\n')"
+                                    (input)="
+                                        updateList(
+                                            index,
+                                            $any($event.target).value
+                                        )
+                                    "
+                                ></textarea>
+                            </label>
+                        }
+                        @case ('quote') {
+                            <div class="block-fields">
+                                <label
+                                    ><span>Цитата</span
+                                    ><textarea
+                                        rows="4"
+                                        [value]="block.text"
+                                        (input)="
+                                            updateBlock(
+                                                index,
+                                                'text',
+                                                $any($event.target).value
+                                            )
+                                        "
+                                    ></textarea>
+                                </label>
+                                <label
+                                    ><span>Автор</span
+                                    ><input
+                                        [value]="block.author"
+                                        (input)="
+                                            updateBlock(
+                                                index,
+                                                'author',
+                                                $any($event.target).value
+                                            )
+                                        "
+                                /></label>
+                            </div>
+                        }
+                        @case ('link') {
+                            <div class="block-fields">
+                                <label
+                                    ><span>Адрес ссылки</span
+                                    ><input
+                                        [value]="block.url"
+                                        (input)="
+                                            updateBlock(
+                                                index,
+                                                'url',
+                                                $any($event.target).value
+                                            )
+                                        "
+                                /></label>
+                                <label
+                                    ><span>Название</span
+                                    ><input
+                                        [value]="block.label"
+                                        (input)="
+                                            updateBlock(
+                                                index,
+                                                'label',
+                                                $any($event.target).value
+                                            )
+                                        "
+                                /></label>
+                                <label
+                                    ><span>Описание</span
+                                    ><input
+                                        [value]="block.description"
+                                        (input)="
+                                            updateBlock(
+                                                index,
+                                                'description',
+                                                $any($event.target).value
+                                            )
+                                        "
+                                /></label>
+                            </div>
+                        }
+                    }
+                    @if (showValidationErrors() && blockError(block)) {
+                        <p class="block-error" role="alert">
+                            {{ blockError(block) }}
+                        </p>
+                    }
+                }
+                @if (
+                    collapsedBlocks().has(index) &&
+                    showValidationErrors() &&
+                    blockError(block)
+                ) {
+                    <p class="block-error" role="alert">
+                        {{ blockError(block) }}
+                    </p>
+                }
+            </article>
+            <div class="insert-block-control">
+                <button type="button" (click)="toggleBlockMenu(index + 1)">
+                    + Добавить после
+                </button>
+                @if (blockMenuAt() === index + 1) {
+                    <div
+                        class="block-type-menu"
+                        aria-label="Выберите тип блока"
+                    >
+                        <button
+                            type="button"
+                            (click)="insertBlock('text', index + 1)"
+                        >
+                            Текст
+                        </button>
+                        <button
+                            type="button"
+                            (click)="insertBlock('heading', index + 1)"
+                        >
+                            Подзаголовок
+                        </button>
+                        <button
+                            type="button"
+                            (click)="insertBlock('image', index + 1)"
+                        >
+                            Изображение
+                        </button>
+                        <button
+                            type="button"
+                            (click)="insertBlock('gallery', index + 1)"
+                        >
+                            Галерея
+                        </button>
+                        <button
+                            type="button"
+                            (click)="insertBlock('video', index + 1)"
+                        >
+                            Видео VK
+                        </button>
+                        <button
+                            type="button"
+                            (click)="insertBlock('list', index + 1)"
+                        >
+                            Список
+                        </button>
+                        <button
+                            type="button"
+                            (click)="insertBlock('quote', index + 1)"
+                        >
+                            Цитата
+                        </button>
+                        <button
+                            type="button"
+                            (click)="insertBlock('link', index + 1)"
+                        >
+                            Ссылка
+                        </button>
+                    </div>
+                }
+            </div>
+        } @empty {
+            <p class="empty-blocks">Добавьте хотя бы один блок публикации.</p>
+        }
+    </div>
+</fieldset>

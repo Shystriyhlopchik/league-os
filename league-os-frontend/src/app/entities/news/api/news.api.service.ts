@@ -5,6 +5,7 @@ import { map, Observable } from 'rxjs';
 import {
     News,
     NewsAdminPage,
+    HomeNews,
     SaveNewsRequest,
     VkConnection,
     NewsPublication,
@@ -19,6 +20,10 @@ import { mapNewsToDetailVm } from '../model/news.mapper';
 export class NewsApiService {
     private readonly http = inject(HttpClient);
     private readonly apiUrl = environment.apiUrl;
+
+    getHomeSelection(): Observable<HomeNews> {
+        return this.http.get<HomeNews>(`${this.apiUrl}/news/home/selection`);
+    }
 
     getLatest(limit: number): Observable<News[]> {
         return this.http.get<News[]>(`${this.apiUrl}/news`, {

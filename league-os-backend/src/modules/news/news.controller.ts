@@ -22,6 +22,11 @@ export class NewsController {
     return this.newsService.findPublished(query);
   }
 
+  @Get('home/selection')
+  home() {
+    return this.newsService.findHomeSelection();
+  }
+
   @Get(':slug')
   getBySlug(@Param('slug') slug: string) {
     return this.newsService.findBySlug(slug);

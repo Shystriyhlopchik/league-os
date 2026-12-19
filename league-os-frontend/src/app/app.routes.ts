@@ -355,6 +355,7 @@ export const routes: Routes = [
             },
             {
                 path: 'new-news/new',
+                canDeactivate: [(page: {canLeave(): boolean}) => page.canLeave()],
                 canActivate: [communityNewsGuard],
                 loadComponent: () =>
                     import('./pages/news-editor/news-editor-page.component').then(
@@ -363,6 +364,7 @@ export const routes: Routes = [
             },
             {
                 path: 'new-news/:newsId/edit',
+                canDeactivate: [(page: {canLeave(): boolean}) => page.canLeave()],
                 canActivate: [communityNewsGuard],
                 loadComponent: () =>
                     import('./pages/news-editor/news-editor-page.component').then(

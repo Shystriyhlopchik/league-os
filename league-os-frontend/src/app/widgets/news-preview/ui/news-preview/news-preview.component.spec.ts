@@ -1,108 +1,96 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { NewsPreviewComponent } from './news-preview.component';
-import { NewsPreviewStore } from '../../model/news-preview.store';
-import { NewsCardVm } from '../../../../entities/news/model/news-card.vm';
+import { NewsApiService } from '../../../../entities/news/api/news.api.service';
 
 describe('Editorial news layout', () => {
-    const items: NewsCardVm[] = Array.from({ length: 6 }, (_, i) => ({
+    const items = Array.from({ length: 15 }, (_, i) => ({
         id: i + 1,
         slug: `article-${i + 1}`,
         title: `Новость ${i + 1}`,
-        imageUrl: null,
-        imageAlt: null,
+        coverUrl: null,
         publishedAt: '2026-10-25',
+        excerpt: 'Краткое описание',
+        content: 'Текст новости',
     }));
-    async function setup(count = 6, variant: 'preview' | 'page' = 'preview') {
-        const news = signal(items.slice(0, count));
-        const store = {
-            news,
-            isLoading: signal(false),
-            isEmpty: signal(!count),
-            error: signal(null),
-            loadLatest: jasmine.createSpy(),
-            loadMore: jasmine.createSpy(),
-        };
-        await TestBed.configureTestingModule({
+    const api = jasmine.createSpyObj<NewsApiService>('NewsApiService', [
+        'getHomeSelection',
+        'getPage',
+    ]);
+    beforeEach(() => {
+        api.getHomeSelection.calls.reset();
+        api.getPage.calls.reset();
+        TestBed.configureTestingModule({
             imports: [NewsPreviewComponent],
-            providers: [provideRouter([])],
-        })
-            .overrideComponent(NewsPreviewComponent, {
-                set: {
-                    providers: [{ provide: NewsPreviewStore, useValue: store }],
-                },
-            })
-            .compileComponents();
+            providers: [
+                provideRouter([]),
+                { provide: NewsApiService, useValue: api },
+            ],
+        });
+    });
+    function setup(
+        featured = items.slice(0, 5),
+        feed = items.slice(5),
+        archive = false,
+    ) {
+        api.getHomeSelection.and.returnValue(of({ featured, feed }));
         const fixture = TestBed.createComponent(NewsPreviewComponent);
-        fixture.componentRef.setInput('variant', variant);
+        if (archive) fixture.componentRef.setInput('variant', 'page');
         fixture.detectChanges();
-        return { fixture, store };
+        return { fixture, root: fixture.nativeElement as HTMLElement };
     }
-    it('keeps only three articles alongside the featured one and places the rest below', async () => {
-        const { fixture } = await setup();
-        const root = fixture.nativeElement;
-        expect(root.querySelectorAll('.news-preview__featured').length).toBe(1);
+    it('renders the editor selection before the compact chronological feed', () => {
+        const { root } = setup();
         expect(
-            root.querySelectorAll('.news-preview__side-list app-news-card')
-                .length,
-        ).toBe(3);
-        expect(
-            root.querySelectorAll('.news-preview__remaining app-news-card')
-                .length,
-        ).toBe(2);
-        expect(
-            Array.from(root.querySelectorAll('a')).map((a) =>
-                (a as HTMLAnchorElement).getAttribute('href'),
-            ),
-        ).toEqual(items.map((item) => `/news/${item.slug}`));
-    });
-    it('does not duplicate or hide articles as the data changes', async () => {
-        const { fixture, store } = await setup();
-        store.news.set(items.slice(0, 4));
-        fixture.detectChanges();
-        expect(
-            fixture.nativeElement.querySelectorAll('app-news-card').length,
-        ).toBe(4);
-        expect(
-            fixture.nativeElement.querySelector('.news-preview__remaining'),
-        ).toBeNull();
-        store.news.set(items);
-        fixture.detectChanges();
-        expect(
-            fixture.nativeElement.querySelectorAll('app-news-card').length,
-        ).toBe(6);
-    });
-    it('keeps the single-article layout without empty side or bottom wrappers', async () => {
-        const { fixture } = await setup(1);
-        expect(
-            fixture.nativeElement.querySelector('.news-preview__grid--single'),
-        ).not.toBeNull();
-        expect(
-            fixture.nativeElement.querySelector('.news-preview__side-list'),
-        ).toBeNull();
-        expect(
-            fixture.nativeElement.querySelector('.news-preview__remaining'),
-        ).toBeNull();
-    });
-    it('preserves the separate full news page layout', async () => {
-        const { fixture } = await setup(6, 'page');
-        expect(
-            fixture.nativeElement.querySelectorAll(
-                '.news-preview__side-list app-news-card',
-            ).length,
-        ).toBe(5);
-        expect(
-            fixture.nativeElement.querySelector('.news-preview__remaining'),
-        ).toBeNull();
-    });
-    it('preserves the empty state', async () => {
-        const { fixture } = await setup(0);
-        expect(fixture.nativeElement.textContent).toContain(
-            'Новостей пока нет',
+            root.querySelector('.editorial')?.firstElementChild?.className,
+        ).toBe('highlights');
+        expect(root.querySelectorAll('.lead').length).toBe(1);
+        expect(root.querySelector('.lead p')?.textContent).toContain(
+            'Краткое описание',
         );
+        expect(root.querySelectorAll('.story:not(.lead)').length).toBe(4);
+        expect(root.querySelectorAll('aside .entry').length).toBe(10);
+        expect(root.querySelector('aside img')).toBeNull();
         expect(
-            fixture.nativeElement.querySelectorAll('app-news-card').length,
-        ).toBe(0);
+            Array.from(root.querySelectorAll('.entry,.story')).map((a) =>
+                a.getAttribute('href'),
+            ),
+        ).toEqual(items.map((item) => '/news/' + item.slug));
+        expect(root.querySelector('.more')?.getAttribute('href')).toBe('/news');
+    });
+    it('does not promote a regular article when no lead is marked', () => {
+        const { root } = setup([], items.slice(0, 2));
+        expect(root.querySelector('.story')).toBeNull();
+        expect(root.querySelectorAll('.entry').length).toBe(2);
+    });
+    it('uses the brand fallback when a cover is missing', () => {
+        const { root } = setup(items.slice(0, 1), []);
+        expect(root.querySelector('.lead .fallback')).not.toBeNull();
+        expect(root.querySelector('.more')).not.toBeNull();
+    });
+    it('handles the empty state', () => {
+        expect(setup([], []).root.textContent).toContain('Новостей пока нет');
+    });
+    it('loads the complete archive, preserving the page on failure', () => {
+        api.getPage.and.returnValues(
+            of(items.slice(0, 6)),
+            throwError(() => new Error('offline')),
+            of(items.slice(6, 8)),
+        );
+        const { fixture, root } = setup([], [], true);
+        expect(api.getHomeSelection).not.toHaveBeenCalled();
+        expect(root.querySelectorAll('app-news-card').length).toBe(6);
+        for (let i = 0; i < 2; i++) {
+            root.querySelector<HTMLButtonElement>('.more')!.click();
+            fixture.detectChanges();
+        }
+        expect(api.getPage.calls.allArgs()).toEqual([
+            [1, 6],
+            [2, 6],
+            [2, 6],
+        ]);
+        expect(root.querySelectorAll('app-news-card').length).toBe(8);
+        expect(root.querySelector('.more')).toBeNull();
     });
 });

@@ -9,7 +9,11 @@
         <p class="state">Загружаем новость…</p>
     } @else {
         <form [formGroup]="form" (ngSubmit)="save(false)">
-            <fieldset [disabled]="saving() || vkBusy()">
+            <fieldset
+                [disabled]="
+                    saving() || vkBusy() || uploading() || !communityId()
+                "
+            >
                 @if (!newsId()) {
                     <label>
                         <span>Сообщество *</span>
@@ -68,6 +72,38 @@
                     ></textarea>
                 </label>
 
+                <div class="placement">
+                    <label class="feature-option">
+                        <input
+                            type="checkbox"
+                            formControlName="isFeatured"
+                            (change)="resetInvalidOrder()"
+                        />
+                        <span>Главная новость</span>
+                    </label>
+                    @if (form.controls.isFeatured.value) {
+                        <label>
+                            <span>Приоритет</span>
+                            <input
+                                type="number"
+                                formControlName="featuredOrder"
+                                min="0"
+                                max="99"
+                                step="1"
+                            />
+                            @if (form.controls.featuredOrder.invalid) {
+                                <small>Введите целое число от 0 до 99.</small>
+                            }
+                        </label>
+                        <p>
+                            Слева пять мест. Чем меньше число, тем выше новость.
+                            При равном приоритете выше свежая публикация.
+                            Остальные попадают в ленту.
+                        </p>
+                    } @else {
+                        <p>После публикации новость появится в ленте справа.</p>
+                    }
+                </div>
                 <label>
                     <span>Обложка</span>
                     <input
@@ -88,21 +124,54 @@
                     </div>
                 }
 
-                <label>
-                    <span>Текст новости *</span>
-                    <textarea
-                        formControlName="content"
-                        maxlength="50000"
-                        rows="18"
-                    ></textarea>
-                    <em>Разделяйте абзацы пустой строкой.</em>
-                    @if (
-                        form.controls.content.touched &&
-                        form.controls.content.invalid
-                    ) {
-                        <small>Введите текст новости.</small>
-                    }
-                </label>
+                <app-rich-text-editor
+                    [blocks]="form.controls.blocks.value"
+                    (blocksChange)="updateBlocks($event)"
+                    [uploadImage]="uploadImage"
+                    (busyChange)="uploading.set($event)"
+                    [showValidationErrors]="form.controls.blocks.touched"
+                />
+                @if (
+                    form.controls.blocks.touched && form.controls.blocks.invalid
+                ) {
+                    <p class="message message--error" role="alert">
+                        {{
+                            form.controls.blocks.hasError('tooLong')
+                                ? 'Сократите материал. Допустимо до 100 блоков и 50 000 символов текста.'
+                                : 'Введите текст новости или добавьте медиа. Проверьте незаполненные блоки.'
+                        }}
+                    </p>
+                }
+                <button
+                    type="button"
+                    class="preview-toggle"
+                    [attr.aria-expanded]="preview()"
+                    (click)="preview.set(!preview())"
+                >
+                    {{
+                        preview()
+                            ? 'Закрыть предпросмотр'
+                            : 'Предпросмотр статьи'
+                    }}
+                </button>
+                @if (preview()) {
+                    <article class="article-preview">
+                        <h2>
+                            {{
+                                form.controls.title.value || 'Заголовок новости'
+                            }}
+                        </h2>
+                        @if (coverPreview(); as url) {
+                            <img [src]="url" alt="Обложка" />
+                        }
+                        @if (form.controls.excerpt.value) {
+                            <p>{{ form.controls.excerpt.value }}</p>
+                        }
+                        <app-news-content-view
+                            [blocks]="form.controls.blocks.value"
+                        />
+                    </article>
+                }
 
                 <section class="vk-panel" aria-labelledby="vk-heading">
                     <div class="vk-panel__heading">

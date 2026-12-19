@@ -66,6 +66,8 @@ button {
     flex: 1;
 }
 .news-item__heading {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
     display: flex;
     align-items: center;
     gap: 12px;

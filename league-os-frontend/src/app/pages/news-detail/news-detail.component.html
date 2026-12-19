@@ -20,15 +20,22 @@
                     />
                 }
                 <time class="news-detail__date">
-                    {{ item.publishedAt | date: "d MMMM y" }}
+                    {{ item.publishedAt | date: 'd MMMM y' }}
                 </time>
 
                 <div class="news-detail__text">
-                    @for (
-                        paragraph of item.content.split("\n\n");
-                        track paragraph
-                    ) {
-                        <p>{{ paragraph }}</p>
+                    @if (item.blocks?.length) {
+                        @if (item.excerpt) {
+                            <p class="lead">{{ item.excerpt }}</p>
+                        }
+                        <app-news-content-view [blocks]="item.blocks!" />
+                    } @else {
+                        @for (
+                            paragraph of item.content.split('\n\n');
+                            track $index
+                        ) {
+                            <p>{{ paragraph }}</p>
+                        }
                     }
                 </div>
             </article>

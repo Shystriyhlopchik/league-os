@@ -41,7 +41,7 @@
 }
 
 .news-detail__text {
-    font-family: "Manrope", Arial, sans-serif;
+    font-family: 'Manrope', Arial, sans-serif;
     font-weight: 400;
     font-size: 16px;
     line-height: 1.5em;
@@ -55,4 +55,22 @@
 .news-detail__message {
     padding: 32px 16px;
     color: rgba(245, 245, 245, 0.75);
+}
+app-news-content-view {
+    margin: 24px auto 48px;
+    max-width: 860px;
+    padding-inline: 16px;
+}
+.news-detail__text .lead {
+    max-width: 860px;
+    margin: 20px auto;
+    font-size: 19px;
+    line-height: 1.55;
+    color: #c3ccca;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+.news-detail__title {
+    overflow-wrap: anywhere;
+    font-size: clamp(30px, 4vw, 52px);
 }

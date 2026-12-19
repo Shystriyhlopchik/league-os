@@ -1,4 +1,27 @@
-export interface News {
+import type { NewsContentBlock } from '../../../shared/ui/rich-text-editor/blocks';
+
+export interface NewsPlacement {
+    isFeatured?: boolean;
+    featuredOrder?: number;
+    blocks?: readonly NewsContentBlock[] | null;
+}
+
+export type NewsSummary = Pick<
+    News,
+    | 'id'
+    | 'title'
+    | 'slug'
+    | 'coverUrl'
+    | 'excerpt'
+    | 'publishedAt'
+    | 'createdAt'
+>;
+export interface HomeNews {
+    featured: NewsSummary[];
+    feed: NewsSummary[];
+}
+
+export interface News extends NewsPlacement {
     communityId?: number;
     slugLocked?: boolean;
     vkTitle?: string | null;
@@ -24,7 +47,7 @@ export interface NewsAdminPage {
     limit: number;
 }
 
-export interface SaveNewsRequest {
+export interface SaveNewsRequest extends NewsPlacement {
     communityId?: number;
     vkTitle?: string;
     vkText?: string;

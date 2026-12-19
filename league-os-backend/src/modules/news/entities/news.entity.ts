@@ -1,3 +1,4 @@
+import type { NewsContentBlock } from '../news-blocks';
 import {
   Column,
   DeleteDateColumn,
@@ -13,6 +14,15 @@ import { CommunityEntity } from '../../communities/entities/community.entity';
 @Entity('news')
 @Index('IDX_news_publication', ['status', 'publishedAt'])
 export class NewsEntity extends BaseEntity {
+  @Column({ name: 'is_featured', default: false })
+  isFeatured: boolean;
+
+  @Column({ name: 'featured_order', type: 'smallint', default: 0 })
+  featuredOrder: number;
+
+  @Column({ type: 'jsonb', nullable: true })
+  blocks: NewsContentBlock[] | null;
+
   @Column({ name: 'slug_locked', default: false })
   slugLocked: boolean;
 

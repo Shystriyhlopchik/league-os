@@ -182,3 +182,72 @@ button:disabled {
         flex-direction: column;
     }
 }
+.placement {
+    display: grid;
+    gap: 14px;
+    padding: 16px;
+    border-radius: 10px;
+    background: #151b1c;
+    p {
+        margin: 0;
+        font-size: 14px;
+        color: #bac6c2;
+        line-height: 1.55;
+    }
+    input[type='number'] {
+        width: 108px;
+    }
+}
+.feature-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    input {
+        width: 21px;
+        height: 21px;
+        accent-color: #d6ff3f;
+    }
+}
+.preview-toggle {
+    color: #d6ff3f;
+    font-weight: 700;
+}
+.article-preview {
+    background: #151919;
+    border-radius: 10px;
+    padding: 20px;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    h2 {
+        font: 600 32px/1.2 var(--brand-display-font, sans-serif);
+        margin: 0 0 16px;
+    }
+    img {
+        display: block;
+        width: 100%;
+        margin-bottom: 20px;
+    }
+    p {
+        white-space: pre-line;
+        line-height: 1.6;
+    }
+}
+.actions {
+    position: sticky;
+    bottom: 0;
+    background: #222a2d;
+    padding-block: 12px;
+    z-index: 1;
+}
+@media (max-width: 600px) {
+    form {
+        padding: 12px;
+    }
+    .news-editor {
+        padding-inline: 10px;
+    }
+}
+input.ng-invalid.ng-touched {
+    border-color: #ff9ca1;
+}
