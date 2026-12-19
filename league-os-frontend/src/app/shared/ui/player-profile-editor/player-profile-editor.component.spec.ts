@@ -1,3 +1,4 @@
+import { ConfirmDialogService, NotificationService } from '../notification';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import {
@@ -90,7 +91,7 @@ describe('PlayerProfileEditorComponent', () => {
         expect(component.view()?.player.firstName).toBe('Иван');
         expect(component.view()?.pending).toBeTrue();
         expect(component.hasUnsavedChanges()).toBeFalse();
-        expect(component.notice()).toContain('прежние данные');
+        expect(TestBed.inject(NotificationService).visible().at(-1)?.detail).toContain('прежние данные');
     });
     it('requires a real change and nonblank explanation before sending', async () => {
         component.form.reason = 'Причина';
@@ -151,11 +152,11 @@ describe('PlayerProfileEditorComponent', () => {
         expect(component.error()).toBe('Карточка изменилась');
         expect(component.busy()).toBeFalse();
     });
-    it('does not close an unsaved profile when confirmation is cancelled', () => {
+    it('does not close an unsaved profile when confirmation is cancelled', async () => {
         const closed = spyOn(component.closed, 'emit');
-        spyOn(window, 'confirm').and.returnValue(false);
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(false);
         component.form.lastName = 'Петров';
-        component.close();
+        await component.close();
         expect(closed).not.toHaveBeenCalled();
     });
     it('shows a returned explanation and permits preparing a new request', () => {
@@ -178,8 +179,8 @@ describe('PlayerProfileEditorComponent', () => {
             fixture.nativeElement.querySelector('form fieldset').disabled,
         ).toBeFalse();
     });
-    it('loads a returned proposal for revision without overwriting the current shared identity', () => {
-        component.revise({
+    it('loads a returned proposal for revision without overwriting the current shared identity', async () => {
+        await component.revise({
             after: { ...view.player, firstName: 'Пётр' },
             reason: 'Опечатка',
         });

@@ -1,31 +1,13 @@
-import { DatePipe } from '@angular/common';
-import { Component, inject, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
-
-import { InfoCardComponent } from '../../shared/ui/info-card/info-card.component';
-import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
+import { Component, inject } from '@angular/core';
+import { ProtocolListComponent } from '../protocol-list/protocol-list.component';
 import { EditingProtocolStore } from './editing-protocol.store';
 
 @Component({
     selector: 'app-editing-protocol-page',
-    imports: [DatePipe, InfoCardComponent, PageHeaderComponent],
+    imports: [ProtocolListComponent],
     templateUrl: './editing-protocol-page.component.html',
-    styleUrl: '../match-service/ui/match-service-page/match-service-page.component.scss',
     providers: [EditingProtocolStore],
 })
-export class EditingProtocolPageComponent implements OnInit {
-    private readonly router = inject(Router);
+export class EditingProtocolPageComponent {
     readonly store = inject(EditingProtocolStore);
-
-    ngOnInit(): void {
-        this.store.loadMatches();
-    }
-
-    goBack(): void {
-        void this.router.navigate(['/dashboard']);
-    }
-
-    editProtocol(matchId: number): void {
-        void this.router.navigate(['/dashboard/editing-protocol', matchId]);
-    }
 }

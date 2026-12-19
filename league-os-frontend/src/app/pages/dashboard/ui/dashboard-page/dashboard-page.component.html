@@ -1,51 +1,160 @@
-<div class="dashboard-page">
-    <section class="dashboard-page__content">
-        <p class="dashboard-page__name">Лига ОС</p>
+@if (user(); as account) {
+    <section class="hero" aria-labelledby="dashboard-title">
+        <div class="wrap">
+            <div class="eyebrow">Личный кабинет <span>/</span> {{ mode().label }}</div>
+            <h1 id="dashboard-title">Привет, {{ account.firstName || account.username }}!</h1>
+            <app-dashboard-search [actions]="availableActions()" [examples]="examples()" />
+            <small class="credit">IVANOV / GEOMETRIA</small>
+        </div>
+    </section>
+    <div class="wrap content">
+        <section aria-labelledby="pinned">
+            <div class="heading">
+                <h2 id="pinned">Избранное</h2>
+                @if (modes().length > 1) {
+                    <div class="modes" role="group" aria-label="Набор избранного">
+                        @for (option of modes(); track option.name) {
+                            <button
+                                type="button"
+                                [attr.aria-pressed]="mode().name === option.name"
+                                (click)="preferences.update({ mode: option.name })"
+                            >
+                                {{ option.name }}
+                            </button>
+                        }
+                    </div>
+                }
+                <button class="text-btn" type="button" (click)="customize(editor)">
+                    <app-dashboard-icon name="settings" /> Настроить
+                </button>
+            </div>
+            <div class="pins">
+                @for (link of favorites(); track link.route) {
+                    <a class="pin" [routerLink]="link.route">
+                        <span
+                            ><app-dashboard-icon [name]="link.icon" /><app-dashboard-icon
+                                name="arrow"
+                        /></span>
+                        <strong>{{ link.title }}</strong>
+                    </a>
+                }
+            </div>
+        </section>
 
-        <p class="dashboard-page__status">
-            {{ user()?.lastName }} {{ user()?.firstName }}, вы вошли в систему
-        </p>
+        <div class="bottom">
+            <section aria-labelledby="recent">
+                <div class="heading">
+                    <h2 id="recent">Недавно открывали</h2>
+                    @if (history().length > 3) {
+                        <button
+                            class="text-btn"
+                            type="button"
+                            [attr.aria-expanded]="expanded()"
+                            (click)="expanded.set(!expanded())"
+                        >
+                            {{ expanded() ? 'Свернуть' : 'Вся история' }}
+                        </button>
+                    }
+                </div>
+                @for (visit of recent(); track visit.route) {
+                    <a class="visit" [routerLink]="visit.route" [info]="visit">
+                        <app-dashboard-icon [name]="visit.icon" />
+                        <span>{{ visit.title }}</span>
+                        <time [attr.datetime]="visit.at | date: 'yyyy-MM-ddTHH:mm:ss'">{{
+                            visit.at | date: 'd MMM, HH:mm'
+                        }}</time>
+                        <app-dashboard-icon name="next" />
+                    </a>
+                } @empty {
+                    <p class="empty">
+                        Здесь появятся ссылки на последние открытые разделы, команды и матчи.
+                    </p>
+                }
+                @if (history().length) {
+                    <button
+                        class="text-btn clear"
+                        type="button"
+                        (click)="preferences.update({ visits: [] }); expanded.set(false)"
+                    >
+                        Очистить историю
+                    </button>
+                }
+            </section>
 
-        <app-info-card
-            title="Кабинет администратора"
-            label="Выберите действие"
-            description="Управление командами, судьями и матчами"
-        ></app-info-card>
+            <section aria-labelledby="sections">
+                <div class="heading"><h2 id="sections">Все разделы</h2></div>
+                <div class="groups">
+                    @for (group of groups(); track group.name) {
+                        <details name="dashboard-sections">
+                            <summary>
+                                {{ group.name }}<app-dashboard-icon name="next" />
+                            </summary>
+                            @for (item of group.links; track item.route) {
+                                <a [routerLink]="item.route">{{ item.title }}</a>
+                            }
+                        </details>
+                    }
+                </div>
+            </section>
+        </div>
+        <div class="account">
+            <span>{{ account.firstName }} {{ account.lastName }}</span>
+            <button type="button" class="text-btn" (click)="logout()">
+                <app-dashboard-icon name="logout" /> Выйти
+            </button>
+        </div>
+    </div>
 
-        <div class="dashboard-page__actions">
-            @if (canReviewPlayerProfiles()) {
-                <a class="dashboard-page__action" routerLink="/dashboard/player-profiles"><span class="dashboard-page__action-content"><strong>Профили игроков · исправления</strong><small>Рассмотрение ФИО и даты рождения, фотографии и реестр игроков</small></span><span class="dashboard-page__action-arrow">›</span></a>
-            }
-            <a class="dashboard-page__action" routerLink="/dashboard/my-teams">
-                <span class="dashboard-page__action-content"><strong>Мои команды · создание и состав</strong><small>Карточка, логотип, игроки и права управления</small></span><span class="dashboard-page__action-arrow">›</span>
-            </a>
-            <a class="dashboard-page__action" routerLink="/dashboard/tournament-applications">
-                <span class="dashboard-page__action-content"><strong>Заявки на турниры</strong><small>Заявочный лист команды, отправка и решения организатора</small></span>
-                <span class="dashboard-page__action-arrow">›</span>
-            </a>
-            <a class="dashboard-page__action" routerLink="/dashboard/communities">
-                <span class="dashboard-page__action-content">
-                    <strong>Сообщества · участники и права</strong>
-                    <small>Выбор сообщества, управление доступом и турнирами</small>
-                </span>
-                <span class="dashboard-page__action-arrow">›</span>
-            </a>
-            @for (action of availableActions(); track action.route) {
-                <a class="dashboard-page__action" [routerLink]="action.route">
-                    <span class="dashboard-page__action-content">
-                        <strong [style.color]="action.variant">{{
-                            action.title
-                        }}</strong>
-                        <small>{{ action.description }}</small>
-                    </span>
-
-                    <span class="dashboard-page__action-arrow">›</span>
-                </a>
+    <dialog #editor aria-labelledby="editor-title">
+        <div class="heading">
+            <h2 id="editor-title">Настроить избранное</h2>
+            <button
+                type="button"
+                class="text-btn"
+                aria-label="Закрыть"
+                (click)="editor.close()"
+            >
+                <app-dashboard-icon name="close" />
+            </button>
+        </div>
+        <p>{{ mode().label }} · Выберите до {{ limit }} ссылок в нужном порядке.</p>
+        <div class="choices">
+            @for (group of groups(); track group.name) {
+                <h3>{{ group.name }}</h3>
+                @for (action of group.links; track action.route) {
+                    @let index = draft().indexOf(action.route);
+                    <button
+                        type="button"
+                        [attr.aria-pressed]="index >= 0"
+                        [disabled]="index < 0 && draft().length >= limit"
+                        (click)="toggle(action.route)"
+                    >
+                        <app-dashboard-icon [name]="action.icon" />
+                        {{ action.title }}
+                        <span>{{ index >= 0 ? index + 1 : '+' }}</span>
+                    </button>
+                }
             }
         </div>
-
-        <button class="dashboard-page__logout" type="button" (click)="logout()">
-            Выйти
-        </button>
-    </section>
-</div>
+        <div class="controls">
+            <button type="button" class="text-btn" (click)="save(editor, true)">
+                По умолчанию
+            </button>
+            <button
+                type="button"
+                class="save"
+                [disabled]="!draft().length"
+                (click)="save(editor)"
+            >
+                Сохранить ({{ draft().length }}/{{ limit }})
+            </button>
+        </div>
+    </dialog>
+} @else if (initialized()) {
+    <div class="wrap account">
+        <p role="status">Не удалось загрузить учётную запись.</p>
+        <button type="button" class="text-btn" (click)="logout()">Выйти</button>
+    </div>
+} @else {
+    <p class="wrap" role="status">Загружаем кабинет…</p>
+}

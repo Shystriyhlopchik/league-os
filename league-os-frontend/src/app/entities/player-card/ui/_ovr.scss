@@ -1,0 +1,63 @@
+.ovr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #171c1b;
+    background:
+        linear-gradient(
+            135deg,
+            #fff5 0 14%,
+            transparent 14% 20%,
+            #fff3 20% 23%,
+            transparent 23% 100%
+        ),
+        linear-gradient(
+            140deg,
+            var(--light, #fbe5a7),
+            var(--mid, #d9af5d) 65%,
+            var(--dark, #ae7830)
+        );
+    width: 43px;
+    height: 51px;
+    clip-path: polygon(
+        15% 0,
+        85% 0,
+        100% 12%,
+        100% 88%,
+        85% 100%,
+        15% 100%,
+        0 88%,
+        0 12%
+    );
+}
+[data-tier="elite"] {
+    --light: #e9f7f4;
+    --mid: #6cd3c2;
+    --dark: #388f83;
+}
+[data-tier="silver"] {
+    --light: #eef0ee;
+    --mid: #b2bebd;
+    --dark: #889695;
+}
+[data-tier="bronze"] {
+    --light: #f5c29b;
+    --mid: #d58d60;
+    --dark: #ae6741;
+}
+[data-tier="none"] {
+    --light: #434d4e;
+    --mid: #374143;
+    --dark: #293334;
+    color: #c2cbcc;
+}
+.ovr b {
+    font: 650 23px/1.05 var(--brand-display-font);
+}
+.ovr small {
+    font: 800 9px/1.3 var(--brand-body-font);
+    letter-spacing: 0.5px;
+    margin-top: 3px;
+}

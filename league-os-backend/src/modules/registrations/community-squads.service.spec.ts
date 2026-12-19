@@ -3,7 +3,7 @@ import { CommunitySquadsService } from './community-squads.service';
 import { TeamPlayerEntity } from '../team-players/entities/team-players.entity';
 import { CommunityTransferRequestEntity } from './entities/registration.entity';
 
-describe('Community squad shirt-number conflicts', () => {
+describe('Community squads', () => {
   const actor = { id: 1, roles: ['super_admin'] };
   let service: CommunitySquadsService;
   let manager: {
@@ -57,6 +57,33 @@ describe('Community squad shirt-number conflicts', () => {
       db as never,
       { assertAccess: access } as never,
     );
+  });
+
+  it('checks access before reading the rating source', async () => {
+    jest.spyOn(service, 'canManage').mockResolvedValue(false);
+    await expect(service.ratingTournament(1, 20, actor)).rejects.toThrow('Нет прав');
+    expect(getRepository).not.toHaveBeenCalled();
+  });
+
+  it('only considers finished appearances for the selected community and team', async () => {
+    jest.spyOn(service, 'canManage').mockResolvedValue(true);
+    const query = {
+      innerJoin: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      setParameter: jest.fn().mockReturnThis(),
+      addOrderBy: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      getRawOne: jest.fn().mockResolvedValueOnce({ id: 6 }),
+    };
+    getRepository.mockReturnValue({ createQueryBuilder: () => query });
+    await expect(service.ratingTournament(1, 20, actor)).resolves.toEqual({ tournamentId: 6 });
+    expect(query.where).toHaveBeenCalledWith('competition.communityId = :communityId', { communityId: 1 });
+    expect(query.andWhere).toHaveBeenCalledWith('roster.teamId = :teamId', { teamId: 20 });
+    expect(query.andWhere).toHaveBeenCalledWith('game.status = :finished', { finished: 'finished' });
+    await expect(service.ratingTournament(1, 21, actor)).resolves.toEqual({ tournamentId: null });
   });
 
   it('names the number holder and scopes the lookup to the active destination squad', async () => {

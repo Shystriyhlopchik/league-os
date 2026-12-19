@@ -1,4 +1,4 @@
-import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
 import { PlayersService } from './players.service';
 
 @Controller('players')
@@ -13,7 +13,8 @@ export class PlayersController {
   @Get('cards/tournament/:tournamentId')
   getTournamentCards(
     @Param('tournamentId', ParseIntPipe) tournamentId: number,
+    @Query('previousIfEmpty') previousIfEmpty?: string,
   ) {
-    return this.playersService.getTournamentCards(tournamentId);
+    return this.playersService.getTournamentCards(tournamentId, previousIfEmpty === 'true');
   }
 }

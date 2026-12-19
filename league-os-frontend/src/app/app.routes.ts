@@ -257,6 +257,16 @@ export const routes: Routes = [
                     import('./pages/match-registrations/ui/match-registrations-page/match-registrations-page.component').then(
                         (m) => m.MatchRegistrationsPageComponent,
                     ),
+                children: [
+                    {
+                        path: ':matchId/teams/:teamId',
+                        canDeactivate: [(picker: { canLeave(): boolean }) => picker.canLeave()],
+                        loadComponent: () =>
+                            import('./pages/match-registrations/ui/roster-picker/roster-picker.component').then(
+                                (m) => m.RosterPickerComponent,
+                            ),
+                    },
+                ],
             },
             {
                 path: 'player-transfers',
@@ -380,14 +390,6 @@ export const routes: Routes = [
                 loadComponent: () =>
                     import('./pages/tournament-builder/ui/tournament-builder-page.component').then(
                         (m) => m.TournamentBuilderPageComponent,
-                    ),
-            },
-            {
-                path: 'match-registrations/:matchId/teams/:teamId',
-                canActivate: [authGuard],
-                loadComponent: () =>
-                    import('./pages/match-registrations/ui/match-registration-detail-page/match-registration-detail-page.component').then(
-                        (m) => m.MatchRegistrationDetailPageComponent,
                     ),
             },
             {

@@ -1,0 +1,51 @@
+@let p = player();
+<label [class.blocked]="p.blocked" [class.selected]="checked()">
+    <span class="portrait">
+        @if (p.photo && failedPhoto() !== p.photo) {
+            <img
+                [src]="p.photo"
+                alt=""
+                (error)="failedPhoto.set(p.photo)"
+                loading="lazy"
+            />
+        } @else {
+            {{ p.initials }}
+        }
+        @if (p.number != null) {
+            <span class="number">№ {{ p.number }}</span>
+        }
+    </span>
+    <span class="person">
+        <b
+            >{{ p.name }}
+            @if (p.captain) {
+                <em title="Капитан">К</em>
+            }
+        </b>
+        <small
+            ><em>{{ p.position }}</em> {{ p.positionName }}</small
+        >
+        @if (p.warning) {
+            <span class="warning">{{ p.warning }}</span>
+        }
+    </span>
+    <span
+        class="ovr"
+        [attr.data-tier]="p.tier"
+        [title]="
+            p.ovr == null
+                ? 'Рейтинг пока недоступен'
+                : 'Рейтинг среди игроков того же амплуа'
+        "
+    >
+        <b>{{ p.ovr ?? "—" }}</b
+        ><small>OVR</small>
+    </span>
+    <input
+        type="checkbox"
+        [checked]="checked()"
+        [disabled]="disabled()"
+        #choice
+        (change)="toggle.emit(choice.checked)"
+    />
+</label>

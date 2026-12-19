@@ -29,6 +29,7 @@ describe('Player corrections and historical protocol rendering', () => {
     const match = {
       id: 1,
       status: 'finished',
+      durationMinutes: 50,
       homeTeamId: 1,
       awayTeamId: 2,
       homeTeam: team,
@@ -56,6 +57,10 @@ describe('Player corrections and historical protocol rendering', () => {
       players as never,
     );
     const result = await service.findProtocol(1);
+    expect(result.match.durationMinutes).toBe(50);
+    const eventOrder = matches.findOne.mock.calls[0][0].order.events;
+    expect(Object.keys(eventOrder)).toEqual(['half', 'minute', 'addedMinute', 'second', 'id']);
+    expect(eventOrder.addedMinute.nulls).toBe('FIRST');
     expect(result.rosters.home[0]).toMatchObject({
       id: 5,
       firstName: 'Иван',

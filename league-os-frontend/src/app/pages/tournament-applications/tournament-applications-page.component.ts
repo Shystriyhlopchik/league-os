@@ -1,3 +1,4 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import { CommonModule } from '@angular/common';
 import {
     Component,
@@ -44,6 +45,8 @@ type Mode = 'application' | 'management';
     styleUrl: './tournament-applications-page.component.scss',
 })
 export class TournamentApplicationsPageComponent {
+    private readonly notifications = inject(NotificationService);
+    private readonly confirmation = inject(ConfirmDialogService);
     private readonly api = inject(TournamentApplicationApi);
     private readonly communities = inject(CommunityApi);
     private readonly route = inject(ActivatedRoute);
@@ -89,7 +92,6 @@ export class TournamentApplicationsPageComponent {
     readonly loaded = signal(false);
     readonly error = signal('');
     readonly contextError = signal('');
-    readonly notice = signal('');
     readonly reviewing = signal(false);
     readonly editing = signal(false);
     readonly cutoffReached = signal(false);
@@ -257,8 +259,9 @@ export class TournamentApplicationsPageComponent {
         return (
             !this.busy() &&
             (!this.hasUnsavedChanges() ||
-                window.confirm(
+                this.confirmation.confirm(
                     'Есть несохранённые изменения. Продолжить и потерять их?',
+                    'Продолжить без сохранения', true,
                 ))
         );
     }
@@ -280,7 +283,7 @@ export class TournamentApplicationsPageComponent {
         void this.selectTeam(id);
     }
     async selectTournament(id: number) {
-        if (!this.canLeavePage()) return;
+        if (!(await this.canLeavePage())) return;
         this.tournamentId.set(Number(id));
         this.contextError.set('');
         this.teamId.set(this.availableTeams()[0]?.teamId ?? 0);
@@ -291,7 +294,7 @@ export class TournamentApplicationsPageComponent {
         });
     }
     async selectTeam(id: number) {
-        if (!this.canLeavePage()) return;
+        if (!(await this.canLeavePage())) return;
         if (!this.availableTeams().some((t) => t.teamId === Number(id))) return;
         const previousId = this.teamId();
         this.teamId.set(Number(id));
@@ -322,7 +325,7 @@ export class TournamentApplicationsPageComponent {
         });
     }
     async selectMode(mode: Mode) {
-        if (mode === this.mode() || !this.canLeavePage()) return;
+        if (mode === this.mode() || !(await this.canLeavePage())) return;
         if (mode === 'management' && !this.selectedTournament()?.canReview)
             return;
         this.mode.set(mode);
@@ -382,7 +385,7 @@ export class TournamentApplicationsPageComponent {
     async selectWorkflow(step: TournamentWorkflowStep) {
         if (this.busy()) return;
         if (step === 'registration' || step === 'review') {
-            if (step === this.section() || !this.canLeavePage()) return;
+            if (step === this.section() || !(await this.canLeavePage())) return;
             if (this.policyDirty())
                 this.settings.update((s) =>
                     s ? { ...s, policy: JSON.parse(this.savedPolicy) } : s,
@@ -414,8 +417,8 @@ export class TournamentApplicationsPageComponent {
         this.roster.set(roster);
         this.applyDetail(detail);
     }
-    refreshApplication() {
-        if (!this.canLeavePage()) return;
+    async refreshApplication() {
+        if (!(await this.canLeavePage())) return;
         return this.run(() => this.loadTeam());
     }
     private applyDetail(detail: ApplicationDetail) {
@@ -505,10 +508,10 @@ export class TournamentApplicationsPageComponent {
             if (!this.editBlockedReason()) this.editing.set(true);
         });
     }
-    cancelEditing() {
+    async cancelEditing() {
         if (
             this.applicationDirty() &&
-            !window.confirm('Отменить несохранённые изменения заявки?')
+            !(await this.confirmation.confirm('Отменить несохранённые изменения заявки?', 'Сбросить изменения', true))
         )
             return;
         const d = this.detail();
@@ -646,17 +649,16 @@ export class TournamentApplicationsPageComponent {
                 } catch (error) {
                     await this.refreshSavedDetail();
                     if (this.detail()?.application?.status === 'submitted') {
-                        this.notice.set('Заявка отправлена на рассмотрение');
+                        this.notifications.success('Заявка отправлена на рассмотрение');
                         return;
                     }
-                    this.notice.set(
-                        'Черновик сохранён, но заявка не отправлена. Исправьте указанную ошибку и повторите отправку.',
-                    );
+                    this.notifications.warning('Черновик сохранён, но заявка не отправлена', { detail: 'Исправьте указанную ошибку и повторите отправку.' });
                     throw error;
                 }
             }
             const refreshed = await this.refreshSavedDetail();
-            this.notice.set(
+            this.notifications.show(
+                refreshed ? 'success' : 'warning',
                 (submit
                     ? 'Заявка отправлена на рассмотрение'
                     : 'Черновик сохранён') +
@@ -678,12 +680,13 @@ export class TournamentApplicationsPageComponent {
             return false;
         }
     }
-    registration(action: 'open' | 'close') {
+    async registration(action: 'open' | 'close') {
         if (
             action === 'close' &&
-            !window.confirm(
-                'Закрыть приём новых заявок? Уже отправленные заявки останутся на рассмотрении.',
-            )
+            !(await this.confirmation.confirm(
+                 'Закрыть приём новых заявок? Уже отправленные заявки останутся на рассмотрении.',
+                 'Закрыть приём', true,
+             ))
         )
             return;
         return this.run(async () => {
@@ -702,7 +705,7 @@ export class TournamentApplicationsPageComponent {
             );
             await this.loadWorkspace();
             await this.loadTournament();
-            this.notice.set(
+            this.notifications.success(
                 action === 'open'
                     ? 'Капитаны могут подавать заявки'
                     : 'Приём новых заявок закрыт. Рассмотрите отправленные заявки перед запуском',
@@ -719,18 +722,19 @@ export class TournamentApplicationsPageComponent {
                 this.api.policy(this.tournamentId(), settings.policy),
             );
             await this.loadTournament();
-            this.notice.set('Настройки заявки сохранены');
+            this.notifications.success('Настройки заявки сохранены');
         });
     }
-    setSubmissionEnabled(enabled: boolean) {
+    async setSubmissionEnabled(enabled: boolean) {
         const settings = this.settings();
-        if (!settings?.canControlSubmissions || !this.canLeavePage()) return;
+        if (!settings?.canControlSubmissions || !(await this.canLeavePage())) return;
         if (
-            !window.confirm(
-                enabled
+            !(await this.confirmation.confirm(
+                 enabled
                     ? 'Разрешить заявки и дозаявки независимо от срока регистрации и тура? Разрешение будет действовать до ручного отключения.'
                     : 'Запретить изменения и отправку заявок? Утверждённые составы сохранятся, отправленные заявки можно будет рассмотреть.',
-            )
+                 enabled ? 'Разрешить' : 'Запретить', !enabled,
+             ))
         )
             return;
         return this.run(async () => {
@@ -755,15 +759,15 @@ export class TournamentApplicationsPageComponent {
                     : s,
             );
             await this.loadTournament();
-            this.notice.set(
+            this.notifications.success(
                 enabled
                     ? 'Отправка заявок и дозаявок разрешена до ручного отключения'
                     : 'Отправка заявок и дозаявок запрещена. Утверждённые составы сохранены',
             );
         });
     }
-    viewApplication(app: TournamentApplication) {
-        if (!this.canLeavePage()) return;
+    async viewApplication(app: TournamentApplication) {
+        if (!(await this.canLeavePage())) return;
         return this.run(async () => {
             const detail = await firstValueFrom(
                 this.api.detail(this.tournamentId(), app.teamId),
@@ -804,7 +808,7 @@ export class TournamentApplicationsPageComponent {
             this.applications.set(
                 await firstValueFrom(this.api.list(this.tournamentId())),
             );
-            this.notice.set(
+            this.notifications.success(
                 decision === 'approve'
                     ? 'Заявка утверждена. Команда допущена к турниру'
                     : 'Заявка возвращена с комментарием',
@@ -827,7 +831,7 @@ export class TournamentApplicationsPageComponent {
             this.transfers.set(
                 await firstValueFrom(this.api.transfers(t.communityId)),
             );
-            this.notice.set('Решение по переходу сохранено');
+            this.notifications.success('Решение по переходу сохранено');
         });
     }
     searchMembers() {
@@ -843,11 +847,12 @@ export class TournamentApplicationsPageComponent {
                 );
         });
     }
-    setAdmin(userId: number) {
+    async setAdmin(userId: number) {
         if (
-            !window.confirm(
-                'Выдать этому участнику права администратора выбранного турнира?',
-            )
+            !(await this.confirmation.confirm(
+                 'Выдать этому участнику права администратора выбранного турнира?',
+                 'Выдать права',
+             ))
         )
             return;
         return this.run(async () => {
@@ -857,17 +862,16 @@ export class TournamentApplicationsPageComponent {
             this.admins.set(
                 await firstValueFrom(this.api.members(this.tournamentId())),
             );
-            this.notice.set(
-                'Назначен администратор этого турнира. Права сообщества не изменены',
-            );
+            this.notifications.success('Назначен администратор этого турнира', { detail: 'Права сообщества не изменены' });
         });
     }
-    removeAdmin(userId: number) {
+    async removeAdmin(userId: number) {
         const admin = this.admins().find((a) => a.userId === userId);
         if (
-            !window.confirm(
-                `Отозвать доступ к турниру у ${admin?.user.lastName ?? ''} ${admin?.user.firstName ?? ''}?`,
-            )
+            !(await this.confirmation.confirm(
+                 `Отозвать доступ к турниру у ${admin?.user.lastName ?? ''} ${admin?.user.firstName ?? ''}?`,
+                 'Отозвать доступ', true,
+             ))
         )
             return;
         return this.run(async () => {
@@ -877,14 +881,13 @@ export class TournamentApplicationsPageComponent {
             this.admins.set(
                 await firstValueFrom(this.api.members(this.tournamentId())),
             );
-            this.notice.set('Доступ к турниру отозван');
+            this.notifications.success('Доступ к турниру отозван');
         });
     }
     private async run(action: () => Promise<void>) {
         if (this.busy()) return;
         this.busy.set(true);
         this.error.set('');
-        this.notice.set('');
         try {
             await action();
         } catch (error) {

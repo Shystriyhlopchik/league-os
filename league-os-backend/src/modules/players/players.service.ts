@@ -10,6 +10,8 @@ import { MatchStatus } from '../matches/enums/match-status.enum';
 import { PlayerTournamentStatEntity } from '../player-tournament-stats/entities/player-tournament-stat.entity';
 import { TeamEntity } from '../teams/entities/team.entity';
 import { TournamentEntity } from '../tournaments/entities/tournaments.entity';
+import { TournamentStatus } from '../tournaments/enums/tournament-status.enum';
+import { TournamentLifecycleStatus } from '../tournaments/enums/tournament-lifecycle-status.enum';
 import {
   PlayerCardDto,
   PlayerCardPositionCode,
@@ -155,6 +157,7 @@ export class PlayersService {
 
   async getTournamentCards(
     tournamentId: number,
+    previousIfEmpty = false,
   ): Promise<TournamentPlayerCardsDto> {
     const tournament = await this.tournamentRepository.findOne({
       where: { id: tournamentId },
@@ -176,6 +179,10 @@ export class PlayersService {
     });
     const matchIds = matches.map((match) => match.id);
     if (!matchIds.length) {
+      if (previousIfEmpty) {
+        const previous = await this.previousRatingTournament(tournamentId);
+        if (previous) return this.getTournamentCards(previous.id);
+      }
       return {
         tournamentId,
         tournamentName: tournament.name,
@@ -266,6 +273,31 @@ export class PlayersService {
             left.name.localeCompare(right.name, 'ru'),
         ),
     };
+  }
+
+  // Only a published, completed edition of this competition can supply pre-season ratings.
+  private previousRatingTournament(tournamentId: number) {
+    return this.matchRosterPlayerRepository
+      .createQueryBuilder('appearance')
+      .innerJoin('appearance.matchRoster', 'roster')
+      .innerJoin('roster.match', 'game')
+      .innerJoin('game.tournament', 'edition')
+      .innerJoin('edition.season', 'season')
+      .innerJoin(TournamentEntity, 'target', 'target.id = :tournamentId', { tournamentId })
+      .innerJoin('target.season', 'targetSeason')
+      .select('edition.id', 'id')
+      .where('season.competitionId = targetSeason.competitionId')
+      .andWhere('edition.id != target.id AND edition.isActive = true')
+      .andWhere('edition.status = :finished', { finished: TournamentStatus.FINISHED })
+      .andWhere('(edition.lifecycleStatus IS NULL OR edition.lifecycleStatus != :draft)', {
+        draft: TournamentLifecycleStatus.DRAFT,
+      })
+      .andWhere('game.status = :played AND appearance.wasAllowed = true', { played: MatchStatus.FINISHED })
+      .andWhere('game.matchDatetime < COALESCE(target.startDate, CURRENT_DATE + 1)')
+      .orderBy('game.matchDatetime', 'DESC')
+      .addOrderBy('game.id', 'DESC')
+      .limit(1)
+      .getRawOne<{ id: number }>();
   }
 
   private getOrCreateAccumulator(

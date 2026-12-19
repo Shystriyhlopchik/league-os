@@ -12,6 +12,10 @@ import {
 } from '../communities/communities.service';
 import { CommunityEntity } from '../communities/entities/community.entity';
 import { CommunityMemberEntity } from '../communities/entities/community-member.entity';
+import { MatchRosterPlayerEntity } from '../match-rosters/entities/match-roster-player.entity';
+import { MatchStatus } from '../matches/enums/match-status.enum';
+import { TournamentStatus } from '../tournaments/enums/tournament-status.enum';
+import { TournamentLifecycleStatus } from '../tournaments/enums/tournament-lifecycle-status.enum';
 import { TeamPlayerEntity } from '../team-players/entities/team-players.entity';
 import { PlayerEntity } from '../players/entities/player.entity';
 import { TeamManagerEntity } from '../teams/entities/team-management.entity';
@@ -132,6 +136,36 @@ export class CommunitySquadsService {
       relations: { player: true },
       order: { shirtNumber: 'ASC', id: 'ASC' },
     });
+  }
+
+  async ratingTournament(communityId: number, teamId: number, actor: CommunityActor) {
+    await this.assertManage(communityId, teamId, actor);
+    // Keep every OVR on the same scale, even before a new season's first match.
+    const source = await this.dataSource
+      .getRepository(MatchRosterPlayerEntity)
+      .createQueryBuilder('appearance')
+      .innerJoin('appearance.matchRoster', 'roster')
+      .innerJoin('roster.match', 'game')
+      .innerJoin('game.tournament', 'tournament')
+      .innerJoin('tournament.season', 'season')
+      .innerJoin('season.competition', 'competition')
+      .select('tournament.id', 'id')
+      .where('competition.communityId = :communityId', { communityId })
+      .andWhere('roster.teamId = :teamId', { teamId })
+      .andWhere('appearance.wasAllowed = true')
+      .andWhere('game.status = :finished', { finished: MatchStatus.FINISHED })
+      .andWhere('tournament.isActive = true')
+      .andWhere('tournament.status != :cancelled', { cancelled: TournamentStatus.CANCELLED })
+      .andWhere('(tournament.lifecycleStatus IS NULL OR tournament.lifecycleStatus != :draft)', {
+        draft: TournamentLifecycleStatus.DRAFT,
+      })
+      .orderBy('CASE WHEN tournament.status = :active THEN 0 ELSE 1 END', 'ASC')
+      .setParameter('active', TournamentStatus.ACTIVE)
+      .addOrderBy('game.matchDatetime', 'DESC', 'NULLS LAST')
+      .addOrderBy('game.id', 'DESC')
+      .limit(1)
+      .getRawOne<{ id: number }>();
+    return { tournamentId: source?.id ?? null };
   }
 
   async search(

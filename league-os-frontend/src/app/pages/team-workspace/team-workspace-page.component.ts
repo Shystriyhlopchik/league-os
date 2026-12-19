@@ -1,6 +1,9 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import { CommonModule } from '@angular/common';
 import {
     Component,
+    computed,
+    ElementRef,
     HostListener,
     ViewChild,
     inject,
@@ -24,7 +27,7 @@ import {
     SquadPlayer,
     TournamentApplicationApi,
 } from '../../entities/tournament-application/tournament-application.api';
-import { TeamSquadEditorComponent } from './team-squad-editor.component';
+import { SQUAD_LIMIT, TeamSquadEditorComponent } from './team-squad-editor.component';
 import { TeamLocationEditorComponent } from './team-location-editor.component';
 
 type Section = 'squad' | 'profile' | 'tournaments' | 'access';
@@ -45,9 +48,11 @@ interface TournamentRow {
         TeamLocationEditorComponent,
     ],
     templateUrl: './team-workspace-page.component.html',
-    styleUrl: './team-workspace-page.component.scss',
+    styleUrls: ['./team-controls.scss', './team-dashboard.scss'],
 })
 export class TeamWorkspacePageComponent {
+    private readonly notifications = inject(NotificationService);
+    private readonly confirmation = inject(ConfirmDialogService);
     private readonly session = inject(SessionStore);
     private readonly api = inject(TeamWorkspaceApi);
     private readonly applications = inject(TournamentApplicationApi);
@@ -71,6 +76,22 @@ export class TeamWorkspacePageComponent {
     readonly tournaments = signal<TournamentRow[]>([]);
     readonly tournamentsLoaded = signal(false);
     readonly roster = signal<SquadPlayer[] | null>(null);
+    readonly squadLimit = SQUAD_LIMIT;
+    readonly captain = computed(() => this.roster()?.find(link => link.isCaptain));
+    readonly communityName = computed(() => {
+        const profile = this.profile();
+        const workspace = this.workspace();
+        return workspace?.teams.find(team =>
+            team.teamId === profile?.team.id && team.communityId === profile.communityId
+        )?.communityName ?? workspace?.reviewCommunities.find(c => c.id === profile?.communityId)?.name;
+    });
+    readonly initials = computed(() => {
+        const name = this.profile()?.team.name.trim() ?? '';
+        const parts = name.split(/\s+/);
+        return (parts.length > 1 ? parts[0][0] + parts[1][0] : name.slice(0, 2)).toUpperCase();
+    });
+    readonly failedLogo = signal<string | null | undefined>(null);
+    @ViewChild('heading') heading?: ElementRef<HTMLElement>;
     readonly searchResults = signal<
         { id: number; name: string; city?: string; village?: string }[]
     >([]);
@@ -79,7 +100,6 @@ export class TeamWorkspacePageComponent {
     readonly busy = signal(false);
     readonly squadBusy = signal(false);
     readonly error = signal('');
-    readonly notice = signal('');
     readonly selectedTeamKey = signal('');
     readonly section = signal<Section>('squad');
     readonly addFlow = signal<AddFlow>('none');
@@ -122,7 +142,11 @@ export class TeamWorkspacePageComponent {
     };
 
     constructor() {
-        void this.run(async () => {
+        void this.loadWorkspace();
+    }
+
+    loadWorkspace() {
+        return this.run(async () => {
             await this.refreshWorkspace();
             const query = this.route.snapshot.queryParamMap;
             const chosen =
@@ -171,8 +195,9 @@ export class TeamWorkspacePageComponent {
             return false;
         return (
             !this.hasUnsavedChanges() ||
-            window.confirm(
+            this.confirmation.confirm(
                 'Есть несохранённые изменения. Покинуть страницу и потерять их?',
+                'Выйти без сохранения', true,
             )
         );
     }
@@ -229,7 +254,7 @@ export class TeamWorkspacePageComponent {
         this.transferAction = 'manager';
     }
     async selectTeam(key: string) {
-        if (key === this.selectedTeamKey() || !this.canLeavePage()) return;
+        if (key === this.selectedTeamKey() || !(await this.canLeavePage())) return;
         const [c, t] = key.split(':').map(Number);
         await this.run(async () => {
             await this.loadProfile(c, t);
@@ -241,15 +266,19 @@ export class TeamWorkspacePageComponent {
         select.value = this.selectedTeamKey();
         void this.selectTeam(key);
     }
-    openAddFlow(flow: AddFlow) {
+    async openAddFlow(flow: AddFlow) {
         if (this.busy() || this.squadBusy()) return;
         if (
             (this.createDirty() || this.accessReason.trim()) &&
-            !window.confirm('Закрыть форму без сохранения введённых данных?')
+            !(await this.confirmation.confirm(
+                 'Закрыть форму без сохранения введённых данных?',
+                 'Закрыть без сохранения', true,
+             ))
         )
             return;
         this.resetAddFlow();
         this.addFlow.set(flow);
+        this.heading?.nativeElement.focus();
         this.error.set('');
     }
     private resetAddFlow() {
@@ -261,7 +290,7 @@ export class TeamWorkspacePageComponent {
         this.searchResults.set([]);
         this.searchDone.set(false);
     }
-    create() {
+    async create() {
         if (this.busy() || this.squadBusy() || this.locationEditor?.busy())
             return;
         if (
@@ -270,9 +299,10 @@ export class TeamWorkspacePageComponent {
             this.locationEditor?.hasUnsavedChanges()
         ) {
             if (
-                !window.confirm(
-                    'Перейти к новой команде? Несохранённые изменения прежней команды будут потеряны.',
-                )
+                !(await this.confirmation.confirm(
+                     'Перейти к новой команде? Несохранённые изменения прежней команды будут потеряны.',
+                     'Перейти без сохранения', true,
+                 ))
             )
                 return;
         }
@@ -288,9 +318,7 @@ export class TeamWorkspacePageComponent {
             this.section.set('squad');
             this.editing.set(false);
             this.resetAddFlow();
-            this.notice.set(
-                'Команда создана. Теперь добавьте игроков в состав.',
-            );
+            this.notifications.success('Команда создана', { detail: 'Теперь добавьте игроков в состав.' });
             await this.refreshWorkspace();
         });
     }
@@ -300,9 +328,10 @@ export class TeamWorkspacePageComponent {
         if (
             section !== this.section() &&
             this.locationEditor?.hasUnsavedChanges() &&
-            !window.confirm(
-                'Есть несохранённая отметка на карте. Перейти и потерять изменения?',
-            )
+            !(await this.confirmation.confirm(
+                 'Есть несохранённая отметка на карте. Перейти и потерять изменения?',
+                 'Перейти без сохранения', true,
+             ))
         )
             return;
         if (section === 'access' && !this.profile()?.canManageAccess) return;
@@ -364,16 +393,17 @@ export class TeamWorkspacePageComponent {
         return this.run(async () => {
             await this.saveInternal();
             this.editing.set(false);
-            this.notice.set('Карточка команды сохранена');
+            this.notifications.success('Карточка команды сохранена');
             await this.refreshWorkspace();
         });
     }
-    cancelEdit() {
+    async cancelEdit() {
         if (
             this.profileDirty() &&
-            !window.confirm(
-                'Отменить несохранённые изменения карточки команды?',
-            )
+            !(await this.confirmation.confirm(
+                 'Отменить несохранённые изменения карточки команды?',
+                 'Сбросить изменения', true,
+             ))
         )
             return;
         const p = this.profile();
@@ -395,9 +425,7 @@ export class TeamWorkspacePageComponent {
                 ),
             );
             this.editing.set(false);
-            this.notice.set(
-                'Карточка опубликована. Допуск к турниру оформляется отдельно через заявку.',
-            );
+            this.notifications.success('Карточка опубликована', { detail: 'Допуск к турниру оформляется отдельно через заявку.' });
             await this.refreshWorkspace();
         });
     }
@@ -429,16 +457,14 @@ export class TeamWorkspacePageComponent {
                 );
                 this.applyProfile(view);
                 if (dirty) this.form = draft;
-                this.notice.set(
-                    'Логотип загружен. Остальные поля карточки не сохранялись.',
-                );
+                this.notifications.success('Логотип загружен', { detail: 'Остальные поля карточки не сохранялись.' });
             } finally {
                 input.value = '';
             }
         });
     }
-    refreshProfile() {
-        if (!this.canLeavePage()) return;
+    async refreshProfile() {
+        if (!(await this.canLeavePage())) return;
         return this.run(async () => {
             const p = this.profile();
             if (!p) return;
@@ -447,7 +473,7 @@ export class TeamWorkspacePageComponent {
                     this.api.profile(p.communityId, p.team.id),
                 ),
             );
-            this.notice.set('Карточка обновлена с сервера');
+            this.notifications.info('Карточка обновлена с сервера');
             this.locationEditor?.discardDraft();
         });
     }
@@ -468,9 +494,7 @@ export class TeamWorkspacePageComponent {
             );
             this.accessReason = '';
             this.accessTeam.set(null);
-            this.notice.set(
-                'Запрос отправлен. Доступ появится после подтверждения администратором сообщества.',
-            );
+            this.notifications.success('Запрос отправлен', { detail: 'Доступ появится после подтверждения администратором сообщества.' });
             await this.refreshWorkspace();
         });
     }
@@ -489,7 +513,7 @@ export class TeamWorkspacePageComponent {
             owners[0]?.userId ??
             0;
     }
-    assignManager(role: 'owner' | 'manager' = 'manager') {
+    async assignManager(role: 'owner' | 'manager' = 'manager') {
         const username = (
             role === 'owner' ? this.ownerUsername : this.managerUsername
         ).trim();
@@ -510,9 +534,10 @@ export class TeamWorkspacePageComponent {
         }
         if (
             role === 'owner' &&
-            !window.confirm(
-                `Назначить @${username} владельцем команды «${this.profile()?.team.name}»? Он сможет выдавать и отзывать доступ, в том числе ваш. Ваши текущие права сохранятся.`,
-            )
+            !(await this.confirmation.confirm(
+                 `Назначить @${username} владельцем команды «${this.profile()?.team.name}»? Он сможет выдавать и отзывать доступ, в том числе ваш. Ваши текущие права сохранятся.`,
+                 'Назначить владельцем',
+             ))
         )
             return;
         return this.run(async () => {
@@ -531,9 +556,7 @@ export class TeamWorkspacePageComponent {
             this.management.set(null);
             if (this.profile()?.canManageAccess) await this.loadManagement();
             else this.section.set('squad');
-            this.notice.set(
-                'Права обновлены. Пользователь не добавлен в игровой состав.',
-            );
+            this.notifications.success('Права обновлены', { detail: 'Пользователь не добавлен в игровой состав.' });
         });
     }
     isLastOwner(manager: TeamManager) {
@@ -545,11 +568,11 @@ export class TeamWorkspacePageComponent {
             ).length === 1
         );
     }
-    transferOwnership() {
+    async transferOwnership() {
         const p = this.profile();
         if (
             !p ||
-            !this.canLeavePage() ||
+            !(await this.canLeavePage()) ||
             this.busy() ||
             !this.transferOwnerId ||
             !this.transferUsername.trim() ||
@@ -562,9 +585,10 @@ export class TeamWorkspacePageComponent {
             revoke: 'полностью отозвать доступ',
         }[this.transferAction];
         if (
-            !window.confirm(
-                `Назначить @${this.transferUsername.trim()} владельцем «${p.team.name}»? Для прежнего владельца №${this.transferOwnerId}: ${action}.`,
-            )
+            !(await this.confirmation.confirm(
+                 `Назначить @${this.transferUsername.trim()} владельцем «${p.team.name}»? Для прежнего владельца №${this.transferOwnerId}: ${action}.`,
+                 'Передать права',
+             ))
         )
             return;
         return this.run(async () => {
@@ -599,26 +623,27 @@ export class TeamWorkspacePageComponent {
                 this.profile.set(null);
                 this.selectedTeamKey.set('');
             }
-            this.notice.set(
-                'Владение передано. Выбранное изменение прежних прав применено.',
-            );
+            this.notifications.success('Владение передано', { detail: 'Выбранное изменение прежних прав применено.' });
         });
     }
     async openUnownedTeam(c: number, t: number) {
-        if (!this.canLeavePage()) return;
+        if (!(await this.canLeavePage())) return;
         await this.run(async () => {
             await this.loadProfile(c, t);
+            this.resetAddFlow();
+            this.heading?.nativeElement.focus();
             this.section.set('access');
             await this.loadManagement();
         });
     }
-    removeManager(manager: TeamManager) {
-        if (this.busy() || this.isLastOwner(manager) || !this.canLeavePage())
+    async removeManager(manager: TeamManager) {
+        if (this.busy() || this.isLastOwner(manager) || !(await this.canLeavePage()))
             return;
         if (
-            !window.confirm(
-                `Отозвать доступ у ${manager.name} (@${manager.username}) к команде «${this.profile()?.team.name}»? Он больше не сможет управлять карточкой, составом и заявками. Игровой состав и заявки турниров не изменятся.`,
-            )
+            !(await this.confirmation.confirm(
+                 `Отозвать доступ у ${manager.name} (@${manager.username}) к команде «${this.profile()?.team.name}»? Он больше не сможет управлять карточкой, составом и заявками. Игровой состав и заявки турниров не изменятся.`,
+                 'Отозвать доступ', true,
+             ))
         )
             return;
         return this.run(async () => {
@@ -655,7 +680,7 @@ export class TeamWorkspacePageComponent {
                 this.management.set(null);
                 this.selectedTeamKey.set('');
             }
-            this.notice.set('Доступ отозван');
+            this.notifications.success('Доступ отозван');
         });
     }
     private async run(action: () => Promise<void>) {
@@ -663,7 +688,6 @@ export class TeamWorkspacePageComponent {
             return;
         this.busy.set(true);
         this.error.set('');
-        this.notice.set('');
         try {
             await action();
         } catch (error) {

@@ -1,3 +1,4 @@
+import { NotificationService } from '../../shared/ui/notification';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -32,6 +33,7 @@ interface ScheduleDraft {
     styleUrl: './playoff-launch-page.component.scss',
 })
 export class PlayoffLaunchPageComponent {
+    private readonly notifications = inject(NotificationService);
     private readonly tournamentsApi = inject(TournamentsApi);
     private readonly playoffApi = inject(PlayoffLaunchApi);
     private readonly route = inject(ActivatedRoute);
@@ -41,7 +43,6 @@ export class PlayoffLaunchPageComponent {
     readonly loading = signal(true);
     readonly processing = signal(false);
     readonly error = signal('');
-    readonly notice = signal('');
     readonly selectedIds = signal<number[]>([]);
     readonly pairs = signal<PairDraft[]>([{}, {}]);
     readonly schedule = signal<ScheduleDraft[]>([]);
@@ -167,9 +168,7 @@ export class PlayoffLaunchPageComponent {
         this.playoffApi.prepare(tournamentId).subscribe({
             next: (state) => {
                 this.applyState(state);
-                this.notice.set(
-                    'Итоговые таблицы пересчитаны. Проверьте команды и пары.',
-                );
+                this.notifications.success('Итоговые таблицы пересчитаны', { detail: 'Проверьте команды и пары.' });
                 this.processing.set(false);
             },
             error: (error) => this.handleError(error),
@@ -196,7 +195,7 @@ export class PlayoffLaunchPageComponent {
         this.playoffApi.launch(state.tournament.id, payload).subscribe({
             next: (nextState) => {
                 this.applyState(nextState);
-                this.notice.set(
+                this.notifications.success(
                     'Плей-офф запущен, матчи опубликованы в календаре.',
                 );
                 this.processing.set(false);
@@ -298,7 +297,6 @@ export class PlayoffLaunchPageComponent {
 
     private clearMessages(): void {
         this.error.set('');
-        this.notice.set('');
     }
 
     private handleError(error: unknown, finishLoading = false): void {

@@ -1,0 +1,231 @@
+@let state = store();
+<div class="results" [class.archive]="finished()">
+    <header>
+        <a routerLink="/dashboard">← Личный кабинет</a>
+        <h1>
+            {{ finished() ? "Редактирование протоколов" : "Ввод результатов"
+            }}<span>.</span>
+        </h1>
+        <p>
+            {{
+                finished()
+                    ? "Выберите завершённый матч, чтобы изменить составы или события"
+                    : "Матчи, для которых ещё не подписан протокол"
+            }}
+        </p>
+    </header>
+
+    @if (state.isLoading()) {
+        <div class="notice" role="status">Загружаем матчи…</div>
+    } @else if (state.error()) {
+        <div class="notice" role="alert">
+            <h2>{{ state.error() }}</h2>
+            <button type="button" (click)="state.loadMatches()">
+                Повторить
+            </button>
+        </div>
+    } @else if (state.isEmpty()) {
+        <div class="notice" role="status">
+            @if (finished()) {
+                <h2>Нет завершённых матчей</h2>
+                <p>Здесь появятся протоколы завершённых матчей.</p>
+            } @else {
+                <h2>Нет матчей для ввода результата</h2>
+                <p>
+                    Следующий матч появится здесь, когда наступит время его
+                    начала.
+                </p>
+            }
+            <button type="button" (click)="state.loadMatches()">
+                Обновить
+            </button>
+        </div>
+    } @else {
+        <div class="toolbar">
+            <div
+                class="filters"
+                role="group"
+                [attr.aria-label]="
+                    finished() ? 'Исход матча' : 'Состояние протокола'
+                "
+            >
+                @for (item of filters(); track item.id) {
+                    <button
+                        type="button"
+                        [attr.aria-pressed]="selection.filter() === item.id"
+                        (click)="selection.filter.set(item.id)"
+                    >
+                        {{ item.label }} <span>{{ item.count }}</span>
+                    </button>
+                }
+            </div>
+            <div class="tools">
+                @if (tournaments().length > 1 || selection.tournamentId()) {
+                    <select
+                        #league
+                        aria-label="Турнир"
+                        (change)="selection.tournamentId.set(+league.value)"
+                    >
+                        <option
+                            value="0"
+                            [selected]="!selection.tournamentId()"
+                        >
+                            Все турниры
+                        </option>
+                        @for (t of tournaments(); track t[0]) {
+                            <option
+                                [value]="t[0]"
+                                [selected]="selection.tournamentId() === t[0]"
+                            >
+                                {{ t[1] }}
+                            </option>
+                        }
+                    </select>
+                }
+                @if (finished()) {
+                    <input
+                        type="date"
+                        class="date"
+                        aria-label="Дата матча"
+                        #date
+                        [value]="selection.date()"
+                        (change)="selection.date.set(date.value)"
+                    />
+                }
+                <label class="search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="10.5" cy="10.5" r="6.8" />
+                        <path d="m16 16 5 5" />
+                    </svg>
+                    <input
+                        type="search"
+                        #search
+                        [value]="selection.query()"
+                        (input)="selection.query.set(search.value)"
+                        aria-label="Поиск по команде, турниру, туру или полю"
+                        placeholder="Команда или поле"
+                    />
+                </label>
+                <button
+                    class="refresh"
+                    type="button"
+                    aria-label="Обновить матчи"
+                    title="Обновить матчи"
+                    (click)="state.loadMatches()"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                            d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"
+                        />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        @if (finished() && selection.active() && days().length) {
+            <div class="summary">
+                <span role="status">Найдено матчей · {{ count() }}</span>
+                <button type="button" (click)="selection.reset()">
+                    Сбросить фильтры <span aria-hidden="true">×</span>
+                </button>
+            </div>
+        }
+        @for (day of days(); track day.date) {
+            <section>
+                <h2>
+                    {{
+                        day.date
+                            ? (day.date | date: "d MMMM y")
+                            : "Дата не указана"
+                    }}
+                    @if (day.date) {
+                        <span>{{ day.date | date: "EEEE" }}</span>
+                    }
+                </h2>
+                <div class="fixtures">
+                    @for (row of day.rows; track row.match.id) {
+                        @let m = row.match;
+                        <a
+                            class="fixture"
+                            [attr.data-state]="row.state"
+                            [routerLink]="[basePath(), m.id]"
+                        >
+                            <div class="when">
+                                <time
+                                    [attr.datetime]="m.matchDatetime"
+                                    [attr.aria-label]="
+                                        m.matchDatetime | date: 'd MMMM, HH:mm'
+                                    "
+                                    >{{
+                                        (m.matchDatetime | date: "HH:mm") || "—"
+                                    }}</time
+                                >
+                                <span>{{ row.round }}</span>
+                            </div>
+                            <div class="where">
+                                <b>{{ m.tournamentName }}</b>
+                                <span>{{
+                                    m.venue?.name || "Место не указано"
+                                }}</span>
+                            </div>
+                            <div class="pair">
+                                <strong>{{ m.homeTeam.name }}</strong>
+                                <ng-container
+                                    *ngTemplateOutlet="
+                                        crest;
+                                        context: { $implicit: m.homeTeam }
+                                    "
+                                />
+                                @if (row.score; as score) {
+                                    <b class="score"
+                                        >{{ score.homeScore }} :
+                                        {{ score.awayScore }}</b
+                                    >
+                                } @else {
+                                    <b class="versus" aria-hidden="true">—</b>
+                                }
+                                <ng-container
+                                    *ngTemplateOutlet="
+                                        crest;
+                                        context: { $implicit: m.awayTeam }
+                                    "
+                                />
+                                <strong>{{ m.awayTeam.name }}</strong>
+                            </div>
+                            <div class="status">{{ row.status }}</div>
+                            <span class="action">
+                                {{ row.action }}
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M4 12h16m-7-7 7 7-7 7" />
+                                </svg>
+                            </span>
+                        </a>
+                    }
+                </div>
+            </section>
+        } @empty {
+            <div class="notice" role="status">
+                <h2>Матчи не найдены</h2>
+                <button type="button" (click)="selection.reset()">
+                    Сбросить фильтры
+                </button>
+            </div>
+        }
+    }
+</div>
+
+<ng-template #crest let-team>
+    <span class="crest" aria-hidden="true">
+        @if (team.logoUrl) {
+            <img
+                [src]="team.logoUrl"
+                alt=""
+                (error)="logo.hidden = true"
+                #logo
+            />
+        }
+        <span [style.--team]="team.primaryColor">{{
+            initials(team.name)
+        }}</span>
+    </span>
+</ng-template>

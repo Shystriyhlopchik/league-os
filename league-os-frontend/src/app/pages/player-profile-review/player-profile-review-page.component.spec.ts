@@ -1,3 +1,4 @@
+import { ConfirmDialogService } from '../../shared/ui/notification';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -87,7 +88,7 @@ describe('PlayerProfileReviewPageComponent', () => {
         expect(component.comments[8]).toBeUndefined();
     });
     it('preserves the review explanation after a server rejection', async () => {
-        spyOn(window, 'confirm').and.returnValue(true);
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(true);
         component.eligibility[8] = 'Допуск проверен';
         api.review.and.returnValue(
             throwError(() => ({ error: { message: 'Возможный дубль' } })),
@@ -96,9 +97,9 @@ describe('PlayerProfileReviewPageComponent', () => {
         expect(component.error()).toBe('Возможный дубль');
         expect(component.eligibility[8]).toBe('Допуск проверен');
     });
-    it('asks before leaving unsaved review comments', () => {
+    it('asks before leaving unsaved review comments', async () => {
         component.comments[8] = 'Комментарий';
-        spyOn(window, 'confirm').and.returnValue(false);
-        expect(component.canLeavePage()).toBeFalse();
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(false);
+        expect(await component.canLeavePage()).toBeFalse();
     });
 });

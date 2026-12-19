@@ -5,7 +5,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { MatchServiceMatchDto } from './dto/match-service-match.dto';
+import {
+  FinishedMatchDto,
+  MatchServiceMatchDto,
+  OverdueMatchDto,
+  ProtocolMatchDto,
+  RegistrationMatchDto,
+} from './dto/match-service-match.dto';
 import { MatchEntity } from '../matches/entities/match.entity';
 import { MatchStatus } from '../matches/enums/match-status.enum';
 import {
@@ -607,7 +613,7 @@ export class MatchServiceService {
     return matches.map((match) => this.toDto(match));
   }
 
-  async findOverdueMatches(): Promise<MatchServiceMatchDto[]> {
+  async findOverdueMatches(): Promise<OverdueMatchDto[]> {
     const matches = await this.matchRepository.find({
       where: {
         tournament: {
@@ -630,10 +636,57 @@ export class MatchServiceService {
       },
     });
 
-    return matches.map((match) => this.toDto(match));
+    if (!matches.length) return [];
+
+    // Load only the fields needed for the list, independently of the number of matches.
+    const matchId = In(matches.map((match) => match.id));
+    const [rosters, events] = await Promise.all([
+      this.matchRosterRepository.find({
+        select: { matchId: true, teamId: true },
+        where: { matchId, isApproved: true },
+      }),
+      this.matchEventRepository.find({
+        select: { matchId: true, teamId: true, eventType: true, goalValue: true },
+        where: { matchId, isCancelled: false },
+      }),
+    ]);
+    const approved = new Set(rosters.map((r) => `${r.matchId}:${r.teamId}`));
+    const byMatch = new Map<number, MatchEventEntity[]>();
+    for (const event of events) {
+      const list = byMatch.get(event.matchId) ?? [];
+      list.push(event);
+      byMatch.set(event.matchId, list);
+    }
+
+    return matches.map((match) => {
+      const entries = byMatch.get(match.id) ?? [];
+      const goals = entries.filter((event) => this.isScoringEvent(event.eventType));
+      const { home, away } = this.scoreFromGoals(match, goals);
+      return {
+        ...this.toProtocolMatch(match),
+        protocol: {
+          approvedRosters: [match.homeTeamId, match.awayTeamId].filter((id) =>
+            approved.has(`${match.id}:${id}`),
+          ).length,
+          eventCount: entries.length,
+          homeScore: home,
+          awayScore: away,
+        },
+      };
+    });
   }
 
-  async findFinishedMatches(): Promise<MatchServiceMatchDto[]> {
+  private toProtocolMatch(match: MatchEntity): ProtocolMatchDto {
+    const dto = this.toDto(match);
+    return {
+      ...dto,
+      tournamentName: match.tournament.name,
+      homeTeam: { ...dto.homeTeam, primaryColor: match.homeTeam.primaryColor },
+      awayTeam: { ...dto.awayTeam, primaryColor: match.awayTeam.primaryColor },
+    };
+  }
+
+  async findFinishedMatches(): Promise<FinishedMatchDto[]> {
     const matches = await this.matchRepository.find({
       where: {
         status: MatchStatus.FINISHED,
@@ -650,7 +703,16 @@ export class MatchServiceService {
       },
     });
 
-    return matches.map((match) => this.toDto(match));
+    return matches.map((match) => ({
+      ...this.toProtocolMatch(match),
+      resolutionType: match.resolutionType,
+      penalties:
+        match.resolutionType === MatchResolutionType.PENALTIES &&
+        match.penaltyHomeScore != null &&
+        match.penaltyAwayScore != null
+          ? { home: match.penaltyHomeScore, away: match.penaltyAwayScore }
+          : undefined,
+    }));
   }
 
   async findFinishedMatchEvents(matchId: number): Promise<MatchEventEntity[]> {
@@ -1314,7 +1376,7 @@ export class MatchServiceService {
 
   async findRegistrationMatches(
     currentUserId: number,
-  ): Promise<MatchServiceMatchDto[]> {
+  ): Promise<RegistrationMatchDto[]> {
     const user = await this.usersService.findById(currentUserId);
     const roles = user?.roles?.map((role) => role.code) ?? [];
     const managedTeams = await this.communitySquads.myTeams({
@@ -1352,7 +1414,87 @@ export class MatchServiceService {
 
     const matches = await query.getMany();
 
-    return matches.map((match) => this.toDto(match));
+    if (!matches.length) return [];
+
+    // A match can have two independent rosters. Never expose the other
+    // side's review notes through a shared match.
+    type Summary = RegistrationMatchDto['registrations'][number];
+    const managed = new Set(
+      managedTeams.map((t) => `${t.communityId}:${t.teamId}`),
+    );
+    const rows = await this.matchRosterRepository
+      .createQueryBuilder('roster')
+      .leftJoin(MatchRosterPlayerEntity, 'rp', 'rp.matchRosterId = roster.id')
+      .where('roster.matchId IN (:...ids)', { ids: matches.map((m) => m.id) })
+      .select('roster.matchId', 'matchId')
+      .addSelect('roster.teamId', 'teamId')
+      .addSelect('roster.isApproved', 'isApproved')
+      .addSelect('roster.isSubmitted', 'isSubmitted')
+      .addSelect('roster.workflowHistory', 'workflowHistory')
+      .addSelect('COUNT(rp.id)', 'selectedCount')
+      .groupBy('roster.id')
+      .getRawMany<
+        Pick<
+          MatchRosterEntity,
+          | 'matchId'
+          | 'teamId'
+          | 'isApproved'
+          | 'isSubmitted'
+          | 'workflowHistory'
+        > & { selectedCount: string }
+      >();
+    const byTeam = new Map(
+      rows.map((row) => [`${row.matchId}:${row.teamId}`, row]),
+    );
+
+    return matches.map((match) => {
+      const dto = this.toDto(match);
+      const registrations = [dto.homeTeam.id, dto.awayTeam.id]
+        .filter((id) => managed.has(`${dto.communityId}:${id}`))
+        .map((teamId): Summary => {
+          const roster = byTeam.get(`${match.id}:${teamId}`);
+          const reviewComment = this.reviewComment(roster);
+          return {
+            teamId,
+            selectedCount: Number(roster?.selectedCount ?? 0),
+            reviewComment,
+            status: !roster
+              ? 'new'
+              : roster.isApproved
+                ? 'approved'
+                : roster.isSubmitted
+                  ? 'submitted'
+                  : reviewComment
+                    ? 'returned'
+                    : 'draft',
+          };
+        });
+      return { ...dto, ...this.registrationLimits(match), registrations };
+    });
+  }
+
+  private registrationLimits(match: MatchEntity) {
+    const policy = match.tournament?.registrationRequired
+      ? this.tournamentApplications.policy(match.tournament)
+      : null;
+    return {
+      minimumPlayers: policy?.minMatchPlayers ?? 5,
+      maximumPlayers: policy?.maxMatchPlayers ?? 12,
+    };
+  }
+
+  private reviewComment(
+    roster?: Pick<
+      MatchRosterEntity,
+      'isSubmitted' | 'isApproved' | 'workflowHistory'
+    > | null,
+  ) {
+    const last = roster?.workflowHistory?.at(-1);
+    return !roster?.isApproved &&
+      !roster?.isSubmitted &&
+      last?.action === 'returned'
+      ? last.reason
+      : null;
   }
 
   async getMatchRegistration(
@@ -1425,17 +1567,8 @@ export class MatchServiceService {
       },
       isSubmitted: roster?.isSubmitted ?? false,
       isApproved: roster?.isApproved ?? false,
-      minimumPlayers: match.tournament?.registrationRequired
-        ? this.tournamentApplications.policy(match.tournament).minMatchPlayers
-        : 5,
-      maximumPlayers: match.tournament?.registrationRequired
-        ? this.tournamentApplications.policy(match.tournament).maxMatchPlayers
-        : 12,
-      reviewComment:
-        !roster?.isSubmitted &&
-        roster?.workflowHistory?.at(-1)?.action === 'returned'
-          ? roster.workflowHistory.at(-1)!.reason
-          : null,
+      ...this.registrationLimits(match),
+      reviewComment: this.reviewComment(roster),
       workflowHistory: roster?.workflowHistory ?? [],
       players: candidates.map((player) => ({
         ...player,
@@ -2048,6 +2181,19 @@ export class MatchServiceService {
     ].includes(eventType);
   }
 
+  private scoreFromGoals(match: MatchEntity, goals: MatchEventEntity[]) {
+    let home = 0;
+    let away = 0;
+    for (const event of goals) {
+      const value = event.goalValue || 1;
+      const scoresForHome = event.eventType === MatchEventType.OWN_GOAL
+        ? event.teamId === match.awayTeamId
+        : event.teamId === match.homeTeamId;
+      scoresForHome ? (home += value) : (away += value);
+    }
+    return { home, away };
+  }
+
   private async recalculateCorrectedMatchScore(
     match: MatchEntity,
     manager: EntityManager,
@@ -2063,18 +2209,7 @@ export class MatchServiceService {
         isCancelled: false,
       },
     });
-    let home = 0;
-    let away = 0;
-
-    for (const event of events) {
-      const value = event.goalValue || 1;
-      const isOwnGoal = event.eventType === MatchEventType.OWN_GOAL;
-      const scoresForHome = isOwnGoal
-        ? event.teamId === match.awayTeamId
-        : event.teamId === match.homeTeamId;
-      scoresForHome ? (home += value) : (away += value);
-    }
-
+    const { home, away } = this.scoreFromGoals(match, events);
     const previousWinnerTeamId = match.winnerTeamId;
     const leg = knockoutLeg(match.bracketPosition);
     const previousLegs =
@@ -2285,7 +2420,7 @@ export class MatchServiceService {
           : undefined,
         resolutionType: match.resolutionType,
         technicalResultReason: match.technicalResultReason,
-        matchDatetime: match.matchDatetime,
+        matchDatetime: formatLocalDateTime(match.matchDatetime) ?? undefined,
         venueName: match.venue?.name,
 
         homeTeam: {

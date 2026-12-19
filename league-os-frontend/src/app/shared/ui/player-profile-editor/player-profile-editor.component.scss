@@ -160,5 +160,7 @@ summary {
     }
     .heading button {
         padding: 10px;
+        flex: none;
+        white-space: nowrap;
     }
 }

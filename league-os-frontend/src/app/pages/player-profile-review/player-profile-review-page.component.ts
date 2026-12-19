@@ -1,3 +1,4 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import { CommonModule } from '@angular/common';
 import {
     Component,
@@ -36,6 +37,8 @@ import { PlayerProfileEditorComponent } from '../../shared/ui/player-profile-edi
     ],
 })
 export class PlayerProfileReviewPageComponent {
+    private readonly notifications = inject(NotificationService);
+    private readonly confirmation = inject(ConfirmDialogService);
     private readonly api = inject(PlayerProfilesApi);
     private readonly communityApi = inject(CommunityApi);
     @ViewChild(PlayerProfileEditorComponent)
@@ -48,7 +51,6 @@ export class PlayerProfileReviewPageComponent {
     readonly busy = signal(false);
     readonly editorBusy = signal(false);
     readonly error = signal('');
-    readonly notice = signal('');
     readonly requestTotal = signal(0);
     readonly playerTotal = signal(0);
     requestPage = 1;
@@ -82,8 +84,9 @@ export class PlayerProfileReviewPageComponent {
             !this.busy() &&
             !this.editorBusy() &&
             (!this.hasUnsavedChanges() ||
-                window.confirm(
+                this.confirmation.confirm(
                     'Покинуть страницу без сохранения введённых изменений?',
+                    'Выйти без сохранения', true,
                 ))
         );
     }
@@ -95,10 +98,10 @@ export class PlayerProfileReviewPageComponent {
             event.returnValue = '';
         }
     }
-    changeCommunity(select: HTMLSelectElement) {
+    async changeCommunity(select: HTMLSelectElement) {
         const id = Number(select.value);
         select.value = String(this.communityId());
-        if (!this.canLeavePage()) return;
+        if (!(await this.canLeavePage())) return;
         this.communityId.set(id);
         this.requestPage = this.playerPage = 1;
         this.comments = {};
@@ -150,11 +153,11 @@ export class PlayerProfileReviewPageComponent {
         this.playerPage += delta;
         return this.run(() => this.loadPlayers());
     }
-    openPlayer(id: number) {
+    async openPlayer(id: number) {
         if (
             this.editorBusy() ||
             (this.editor?.hasUnsavedChanges() &&
-                !window.confirm('Закрыть профиль без сохранения?'))
+                !(await this.confirmation.confirm('Закрыть профиль без сохранения?', 'Закрыть без сохранения', true)))
         )
             return;
         this.selectedPlayerId.set(id);
@@ -166,9 +169,10 @@ export class PlayerProfileReviewPageComponent {
         }
         if (
             decision === 'approve' &&
-            !window.confirm(
-                'Подтвердить исправление общей карточки того же игрока? Составы и статистика сохранятся.',
-            )
+            !(await this.confirmation.confirm(
+                 'Подтвердить исправление общей карточки того же игрока? Составы и статистика сохранятся.',
+                 'Подтвердить',
+             ))
         )
             return;
         await this.run(async () => {
@@ -183,7 +187,7 @@ export class PlayerProfileReviewPageComponent {
             delete this.comments[request.id];
             delete this.eligibility[request.id];
             delete this.duplicates[request.id];
-            this.notice.set(
+            this.notifications.success(
                 decision === 'approve'
                     ? 'Карточка исправлена. Составы и статистика сохранены.'
                     : 'Исправление возвращено с комментарием. Управляющий командой может подготовить новый запрос.',
@@ -205,7 +209,6 @@ export class PlayerProfileReviewPageComponent {
         if (this.busy() || this.editorBusy()) return;
         this.busy.set(true);
         this.error.set('');
-        this.notice.set('');
         try {
             await action();
         } catch (e) {

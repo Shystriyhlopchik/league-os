@@ -1,3 +1,4 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import {
     afterNextRender,
     ChangeDetectionStrategy,
@@ -47,6 +48,8 @@ const emptyForm = {
     styleUrl: './videos-management.component.scss',
 })
 export class VideosManagementComponent {
+    private readonly notifications = inject(NotificationService);
+    private readonly confirmation = inject(ConfirmDialogService);
     private readonly api = inject(VideoApi);
     private readonly communityApi = inject(CommunityApi);
     private readonly dialog = inject(Dialog);
@@ -77,7 +80,6 @@ export class VideosManagementComponent {
     readonly coverUrl = signal<string | null>(null);
     readonly coverPreview = signal<string | null>(null);
     readonly error = signal('');
-    readonly notice = signal('');
     readonly form = this.fb.group({
         title: this.fb.nonNullable.control('', [
             Validators.required,
@@ -123,7 +125,7 @@ export class VideosManagementComponent {
     }
     async changeCommunity(event: Event) {
         const select = event.target as HTMLSelectElement;
-        if (!this.canLeave()) {
+        if (!(await this.canLeave())) {
             select.value = String(this.communityId());
             return;
         }
@@ -132,7 +134,6 @@ export class VideosManagementComponent {
     private async loadCommunity(id: number) {
         this.loading.set(true);
         this.error.set('');
-        this.notice.set('');
         this.resetEditor();
         this.communityId.set(id);
         this.page.set({
@@ -172,19 +173,17 @@ export class VideosManagementComponent {
             this.loading.set(false);
         }
     }
-    create() {
-        if (!this.canLeave()) return;
+    async create() {
+        if (!(await this.canLeave())) return;
         this.resetEditor();
         this.error.set('');
-        this.notice.set('');
         this.editorOpen.set(true);
         this.focusEditor();
     }
-    edit(video: Video) {
-        if (!this.canLeave()) return;
+    async edit(video: Video) {
+        if (!(await this.canLeave())) return;
         this.resetEditor();
         this.error.set('');
-        this.notice.set('');
         this.editingId.set(video.id);
         this.coverUrl.set(video.coverUrl);
         this.coverPreview.set(video.coverUrl);
@@ -201,8 +200,8 @@ export class VideosManagementComponent {
         this.focusEditor();
         void this.loadOptions(video.tournamentId);
     }
-    cancel() {
-        if (this.canLeave()) {
+    async cancel() {
+        if ((await this.canLeave())) {
             this.resetEditor();
             this.error.set('');
         }
@@ -261,7 +260,6 @@ export class VideosManagementComponent {
             return;
         this.form.markAllAsTouched();
         this.error.set('');
-        this.notice.set('');
         if (this.form.invalid) {
             this.error.set('Проверьте название, ссылку ВК и порядок показа.');
             return;
@@ -289,7 +287,7 @@ export class VideosManagementComponent {
                 }),
             );
             this.resetEditor();
-            this.notice.set(
+            this.notifications.success(
                 value.status === 'published'
                     ? 'Видео опубликовано. Изменения появятся на главной после её обновления.'
                     : 'Черновик сохранён. Проверьте плеер перед публикацией.',
@@ -303,22 +301,20 @@ export class VideosManagementComponent {
     }
     async archive(video: Video) {
         if (
-            !window.confirm(
-                `Убрать видео «${video.title}» из публикаций и списка? Файл в ВК останется.`,
-            )
+            !(await this.confirmation.confirm(
+                 `Убрать видео «${video.title}» из публикаций и списка? Файл в ВК останется.`,
+                 'Убрать видео', true,
+             ))
         )
             return;
         this.saving.set(true);
         this.error.set('');
-        this.notice.set('');
         try {
             await firstValueFrom(
                 this.api.archive(this.communityId()!, video.id),
             );
             if (this.editingId() === video.id) this.resetEditor();
-            this.notice.set(
-                'Видео убрано в архив. Ролик ВК и обложка не удалены.',
-            );
+            this.notifications.success('Видео убрано в архив', { detail: 'Ролик ВК и обложка не удалены.' });
             await this.loadPage(1);
         } catch (error) {
             this.showError(error);
@@ -337,12 +333,12 @@ export class VideosManagementComponent {
             restoreFocus: true,
         });
     }
-    canLeave(): boolean {
+    canLeave(): boolean | Promise<boolean> {
         return (
             !this.saving() &&
             (!this.editorOpen() ||
                 !this.form.dirty ||
-                window.confirm('Оставить несохранённые изменения видео?'))
+                this.confirmation.confirm('Выйти без сохранения изменений видео?', 'Выйти без сохранения', true))
         );
     }
     @HostListener('window:beforeunload', ['$event']) beforeUnload(

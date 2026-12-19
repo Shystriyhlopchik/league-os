@@ -11,7 +11,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { MatchServiceService } from './match-service.service';
-import { MatchServiceMatchDto } from './dto/match-service-match.dto';
+import {
+  FinishedMatchDto,
+  MatchServiceMatchDto,
+  OverdueMatchDto,
+  RegistrationMatchDto,
+} from './dto/match-service-match.dto';
 import { MatchRosterCheckDto } from './dto/match-roster-check.dto';
 import { MatchServiceSessionDto } from './dto/match-service-session.dto';
 import { CreateMatchServiceEventDto } from './dto/create-match-service-event.dto';
@@ -57,14 +62,14 @@ export class MatchServiceController {
   }
 
   @Get('overdue-matches')
-  findOverdueMatches(): Promise<MatchServiceMatchDto[]> {
+  findOverdueMatches(): Promise<OverdueMatchDto[]> {
     return this.matchService.findOverdueMatches();
   }
 
   @Get('finished-matches')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(RoleCode.Admin, RoleCode.SuperAdmin)
-  findFinishedMatches(): Promise<MatchServiceMatchDto[]> {
+  findFinishedMatches(): Promise<FinishedMatchDto[]> {
     return this.matchService.findFinishedMatches();
   }
 
@@ -158,7 +163,7 @@ export class MatchServiceController {
 
   @Get('registration-matches')
   @UseGuards(JwtAuthGuard)
-  findRegistrationMatches(@Req() req: any): Promise<MatchServiceMatchDto[]> {
+  findRegistrationMatches(@Req() req: any): Promise<RegistrationMatchDto[]> {
     return this.matchService.findRegistrationMatches(req.user.id);
   }
 

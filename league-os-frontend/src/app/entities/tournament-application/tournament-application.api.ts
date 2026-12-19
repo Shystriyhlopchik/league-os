@@ -106,6 +106,7 @@ export interface SquadPlayer {
         middleName?: string;
         birthDate?: string;
         position?: string;
+        photoUrl?: string | null;
     };
 }
 export interface PlayerCandidate {
@@ -332,6 +333,11 @@ export class TournamentApplicationApi {
     roster(community: number, team: number) {
         return this.http.get<SquadPlayer[]>(
             `${this.base}/communities/${community}/teams/${team}/players`,
+        );
+    }
+    ratingTournament(community: number, team: number) {
+        return this.http.get<{ tournamentId: number | null }>(
+            `${this.base}/communities/${community}/teams/${team}/rating-tournament`,
         );
     }
     search(community: number, team: number, q: string) {

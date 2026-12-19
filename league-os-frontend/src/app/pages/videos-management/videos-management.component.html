@@ -15,9 +15,6 @@
     @if (error()) {
         <p class="message message--error" role="alert">{{ error() }}</p>
     }
-    @if (notice()) {
-        <p class="message" role="status">{{ notice() }}</p>
-    }
     @if (communities().length) {
         <div class="toolbar">
             <label

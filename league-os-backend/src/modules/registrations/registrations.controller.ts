@@ -43,6 +43,14 @@ export class RegistrationsController {
   ) {
     return this.squads.roster(c, t, req.user);
   }
+  @Get('communities/:communityId/teams/:teamId/rating-tournament')
+  ratingTournament(
+    @Param('communityId', ParseIntPipe) c: number,
+    @Param('teamId', ParseIntPipe) t: number,
+    @Req() req: Request,
+  ) {
+    return this.squads.ratingTournament(c, t, req.user);
+  }
   @Get('communities/:communityId/teams/:teamId/player-search') search(
     @Param('communityId', ParseIntPipe) c: number,
     @Param('teamId', ParseIntPipe) t: number,

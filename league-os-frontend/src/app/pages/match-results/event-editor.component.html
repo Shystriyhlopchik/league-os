@@ -1,0 +1,168 @@
+<form (ngSubmit)="submit()" aria-label="Новое событие">
+    <fieldset [disabled]="busy()">
+        <header>
+            <h2>Новое событие</h2>
+            <button type="button" class="reset" (click)="reset()">
+                Сбросить
+            </button>
+        </header>
+        <div class="clock">
+            <div class="stepper" role="group" aria-label="Минута события">
+                <button
+                    type="button"
+                    aria-label="На минуту раньше"
+                    (click)="step(-1)"
+                    [disabled]="minute === 0"
+                >
+                    −
+                </button>
+                <label>
+                    <input
+                        type="number"
+                        #minuteInput
+                        name="minute"
+                        aria-label="Минута"
+                        required
+                        min="0"
+                        max="200"
+                        inputmode="numeric"
+                        placeholder="—"
+                        [(ngModel)]="minute"
+                        (focus)="minuteInput.select()"
+                        (input)="clearError()"
+                    />
+                    <span>мин</span>
+                </label>
+                <button
+                    type="button"
+                    aria-label="На минуту позже"
+                    (click)="step(1)"
+                    [disabled]="minute === 200"
+                >
+                    +
+                </button>
+            </div>
+            <div class="halves" role="group" aria-label="Тайм">
+                @for (period of halves; track period) {
+                    <button
+                        type="button"
+                        [attr.aria-pressed]="half === period"
+                        (click)="half = period; clearError()"
+                    >
+                        {{ period }} тайм
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="types" [class.correction]="correction()" role="group" aria-label="Тип события">
+            @for (kind of types; track kind) {
+                <button
+                    type="button"
+                    [attr.aria-pressed]="type === kind"
+                    [attr.aria-label]="labels[kind]"
+                    (click)="setType(kind)"
+                >
+                    <app-event-icon [kind]="kind" />{{ shortLabels[kind] }}
+                </button>
+            }
+        </div>
+
+        <div class="caption">
+            {{ type === "red_ball" ? "Команда" : "Команда и игрок" }}
+        </div>
+        <div class="teams">
+            @for (side of teams; track side.id) {
+                <button
+                    #teamButton
+                    type="button"
+                    [attr.aria-pressed]="side.id === team?.id"
+                    [attr.aria-haspopup]="type === 'red_ball' ? null : 'dialog'"
+                    (click)="chooseTeam(side)"
+                >
+                    {{ side.name }}
+                    @if (type !== "red_ball") {
+                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                            <path d="M6 3l5 5-5 5" />
+                        </svg>
+                    }
+                </button>
+            }
+        </div>
+        @if (type === "own_goal") {
+            <p class="hint">
+                Выберите игрока, забившего в свои ворота. Гол получит команда
+                соперника.
+            </p>
+        }
+        @if (team && player) {
+            <div class="participants">
+                <button
+                    class="person"
+                    type="button"
+                    aria-haspopup="dialog"
+                    (click)="chooseTeam(team)"
+                >
+                    <small>{{
+                        type === "goal" ? "Автор гола" : "Игрок"
+                    }}</small>
+                    <strong>
+                        @if (player.shirtNumber != null) {
+                            <b>№{{ player.shirtNumber }}</b>
+                        }
+                        {{ player.lastName }} {{ player.firstName }}</strong
+                    >
+                </button>
+                @if (type === "goal") {
+                    <div class="assist">
+                        <button
+                            class="person"
+                            type="button"
+                            aria-haspopup="dialog"
+                            (click)="chooseTeam(team, true)"
+                        >
+                            @if (assist) {
+                                <small>Ассистент</small>
+                                <strong>
+                                    @if (assist.shirtNumber != null) {
+                                        <b>№{{ assist.shirtNumber }}</b>
+                                    }
+                                    {{ assist.lastName }}
+                                    {{ assist.firstName }}</strong
+                                >
+                            } @else {
+                                <span>＋ Ассистент</span>
+                            }
+                        </button>
+                        @if (assist) {
+                            <button
+                                type="button"
+                                aria-label="Убрать ассистента"
+                                (click)="assist = undefined; clearError()"
+                            >
+                                ×
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+        @if (error || failure()) {
+            <p class="error" role="alert">{{ error || failure() }}</p>
+        }
+        <button class="submit" type="submit">
+            @if (saving()) {
+                Сохраняем…
+            } @else {
+                <span aria-hidden="true">＋</span> Добавить событие
+                @if (minute !== null) {
+                    <b>{{ minute }}′</b>
+                }
+            }
+        </button>
+    </fieldset>
+</form>
+<app-event-player-picker
+    (picked)="pick($event)"
+    (openRoster)="openRoster.emit($event)"
+/>

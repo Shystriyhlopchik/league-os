@@ -1,3 +1,4 @@
+import { ConfirmDialogService } from '../../shared/ui/notification';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import {
@@ -55,7 +56,7 @@ describe('TeamAccessRequestsComponent', () => {
         );
     });
     it('confirms the named user and team before granting access', async () => {
-        const confirm = spyOn(window, 'confirm').and.returnValue(false);
+        const confirm = spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(false);
         await component.review(request, 'approve');
         expect(confirm.calls.mostRecent().args[0]).toContain('Иван Иванов');
         expect(confirm.calls.mostRecent().args[0]).toContain('Орбита');

@@ -305,9 +305,9 @@ export class MatchesService extends BaseCrudService<MatchEntity> {
       order: {
         events: {
           half: 'ASC',
-          second: 'ASC',
           minute: 'ASC',
-          addedMinute: 'ASC',
+          addedMinute: { direction: 'ASC', nulls: 'FIRST' },
+          second: 'ASC',
           id: 'ASC',
         },
       },
@@ -327,6 +327,7 @@ export class MatchesService extends BaseCrudService<MatchEntity> {
         status: match.status,
         round: match.round,
         matchDateTime: formatLocalDateTime(match.matchDatetime),
+        durationMinutes: match.durationMinutes,
         postponed: !!match.postponedAt,
         postponementReason: match.postponementReason,
 

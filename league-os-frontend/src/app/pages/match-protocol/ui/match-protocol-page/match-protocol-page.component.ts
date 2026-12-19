@@ -1,3 +1,4 @@
+import { ConfirmDialogService } from '../../../../shared/ui/notification';
 import {
     Component,
     computed,
@@ -61,6 +62,7 @@ interface OwnGoalDraft {
     providers: [MatchProtocolStore],
 })
 export class MatchProtocolPageComponent {
+    private readonly confirmation = inject(ConfirmDialogService);
     private readonly router = inject(Router);
     private readonly route = inject(ActivatedRoute);
     private readonly destroyRef = inject(DestroyRef);
@@ -432,8 +434,8 @@ export class MatchProtocolPageComponent {
         });
     }
 
-    cancelEvent(eventId: number): void {
-        if (confirm('Отменить событие?')) {
+    async cancelEvent(eventId: number): Promise<void> {
+        if ((await this.confirmation.confirm('Отменить событие?', 'Отменить событие', true))) {
             this.store.cancelEvent(this.matchId, eventId);
         }
     }

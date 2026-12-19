@@ -29,9 +29,6 @@
     @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
     }
-    @if (notice()) {
-        <p class="notice" role="status">{{ notice() }}</p>
-    }
     @if (contextError()) {
         <p class="error" role="alert">
             {{ contextError() }} Другая заявка автоматически не открывалась.

@@ -1,0 +1,191 @@
+<dialog
+    #panel
+    aria-label="Состав команды"
+    (cancel)="$event.preventDefault(); close()"
+    (click)="onPanelClick($event)"
+>
+    <div class="scroll">
+        <header>
+            <button
+                class="close"
+                aria-label="Закрыть"
+                [disabled]="busy()"
+                (click)="close()"
+            >
+                ×
+            </button>
+            @if (store.registration(); as r) {
+                <div class="match">
+                    @if (r.team.logoUrl) {
+                        <img
+                            #logo
+                            [src]="r.team.logoUrl"
+                            alt=""
+                            (error)="logo.hidden = true"
+                        />
+                    }
+                    <div>
+                        <div class="kicker">
+                            Состав · {{ r.team.name }}
+                            <span [class.returned]="r.reviewComment"
+                                >● {{ statuses[state()].label }}</span
+                            >
+                        </div>
+                        <h2>
+                            {{ r.match.homeTeam.name }} —
+                            {{ r.match.awayTeam.name }}
+                        </h2>
+                        <div class="meta">
+                            {{
+                                r.match.matchDatetime
+                                    ? (r.match.matchDatetime
+                                      | date: "d MMMM · HH:mm")
+                                    : "Дата уточняется"
+                            }}
+                            @if (r.match.round) {
+                                · {{ r.match.round }}
+                            }
+                            · {{ r.match.venue?.name || "Место уточняется" }}
+                        </div>
+                    </div>
+                </div>
+                @if (r.reviewComment) {
+                    <div class="review warning">
+                        <b>Комментарий судьи</b> {{ r.reviewComment }}
+                    </div>
+                } @else {
+                    <div class="review">{{ statuses[state()].help }}</div>
+                }
+            } @else if (store.isLoading()) {
+                <p role="status">Загружаем состав…</p>
+            } @else {
+                <p role="alert">{{ store.error() }}</p>
+                <button (click)="load()">Повторить</button>
+            }
+        </header>
+        @if (store.registration(); as r) {
+            <div class="tools">
+                <div class="tabs">
+                    @if (r.isApproved) {
+                        <b>Утверждённый состав</b>
+                    } @else {
+                        <button
+                            [attr.aria-pressed]="!selectedOnly()"
+                            (click)="selectedOnly.set(false)"
+                        >
+                            Все игроки <small>{{ players().length }}</small>
+                        </button>
+                        <button
+                            [attr.aria-pressed]="selectedOnly()"
+                            (click)="selectedOnly.set(true)"
+                        >
+                            Выбраны <small>{{ store.selectedCount() }}</small>
+                        </button>
+                    }
+                </div>
+                <input
+                    type="search"
+                    #search
+                    [value]="query()"
+                    (input)="query.set(search.value)"
+                    placeholder="Фамилия или номер"
+                    aria-label="Поиск по фамилии или номеру"
+                />
+                <div class="positions">
+                    @for (f of positions(); track f.id) {
+                        <button
+                            [attr.aria-pressed]="position() === f.id"
+                            (click)="position.set(f.id)"
+                            [attr.aria-label]="f.label"
+                            [title]="f.label"
+                        >
+                            <span>{{ f.label }}</span
+                            ><span>{{ f.id === "all" ? "Все" : f.id }}</span
+                            ><small>{{ f.count }}</small>
+                        </button>
+                    }
+                </div>
+            </div>
+            @if (cards() === null) {
+                <p class="hint">
+                    Рейтинги временно недоступны. Выбор состава работает.
+                </p>
+            }
+            <div class="players">
+                @for (p of visible(); track p.id) {
+                    <app-roster-player
+                        [player]="p"
+                        [checked]="store.selectedIds().has(p.id)"
+                        [disabled]="disabled(p)"
+                        (toggle)="change(p, $event)"
+                    />
+                } @empty {
+                    @if (!players().length) {
+                        <p>В заявке команды пока нет игроков.</p>
+                    } @else {
+                        <div>
+                            Игроков по выбранным условиям нет.
+                            <button (click)="reset()">Показать всех</button>
+                        </div>
+                    }
+                }
+            </div>
+        }
+    </div>
+    @if (store.registration(); as r) {
+        <footer>
+            @if (store.error()) {
+                <p role="alert">{{ store.error() }}</p>
+            } @else if (message()) {
+                <p role="status">{{ message() }}</p>
+            }
+            @if (!r.isApproved && blocked().length) {
+                <div class="invalid">
+                    Нет допуска к матчу
+                    @for (p of blocked(); track p.id) {
+                        <button [disabled]="busy()" (click)="change(p, false)">
+                            Исключить · {{ p.name }}
+                        </button>
+                    }
+                </div>
+            }
+            <app-roster-progress
+                [count]="store.selectedCount()"
+                [min]="min()"
+                [max]="max()"
+            />
+            <div class="actions">
+                @if (r.isApproved) {
+                    <button (click)="close()">Закрыть</button>
+                } @else {
+                    <button
+                        [disabled]="!canSave()"
+                        [class.primary]="r.isSubmitted"
+                        (click)="save(false)"
+                    >
+                        {{
+                            store.isSaving()
+                                ? "Сохраняем…"
+                                : r.isSubmitted
+                                  ? "Сохранить изменения"
+                                  : "Сохранить"
+                        }}
+                    </button>
+                    @if (!r.isSubmitted) {
+                        <button
+                            class="primary"
+                            [disabled]="!canSave()"
+                            (click)="save(true)"
+                        >
+                            {{
+                                store.isApproving()
+                                    ? "Отправляем…"
+                                    : "Отправить судье →"
+                            }}
+                        </button>
+                    }
+                }
+            </div>
+        </footer>
+    }
+</dialog>

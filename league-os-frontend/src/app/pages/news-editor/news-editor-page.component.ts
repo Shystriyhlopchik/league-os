@@ -1,3 +1,4 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -33,6 +34,8 @@ import {
     styleUrl: './news-editor-page.component.scss',
 })
 export class NewsEditorPageComponent implements OnInit, OnDestroy {
+    private readonly notifications = inject(NotificationService);
+    private readonly confirmation = inject(ConfirmDialogService);
     private readonly api = inject(NewsApiService);
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
@@ -47,7 +50,6 @@ export class NewsEditorPageComponent implements OnInit, OnDestroy {
     readonly communityId = signal(0);
     readonly published = signal(false);
     readonly slugLocked = signal(false);
-    readonly notice = signal('');
     readonly vkConnection = signal<VkConnection | null>(null);
     readonly vkPublication = signal<NewsPublication | null>(null);
     readonly vkBusy = signal(false);
@@ -228,6 +230,8 @@ export class NewsEditorPageComponent implements OnInit, OnDestroy {
         )
             return;
         this.saving.set(true);
+        const pending = this.notifications.loading(publishAfterSave ? 'Публикуем новость…' : 'Сохраняем новость…');
+        let saved = false;
         this.error.set('');
         const value = this.form.getRawValue();
         const basePayload: SaveNewsRequest = {
@@ -274,7 +278,7 @@ export class NewsEditorPageComponent implements OnInit, OnDestroy {
                         ? this.api.update(newsId, payload)
                         : this.api.create(payload);
                 }),
-                tap((news) => this.newsId.set(news.id)),
+                tap((news) => { this.newsId.set(news.id); saved = true; }),
                 switchMap((news) =>
                     publishAfterSave ? this.api.publish(news.id) : of(news),
                 ),
@@ -287,7 +291,7 @@ export class NewsEditorPageComponent implements OnInit, OnDestroy {
                     this.slugLocked.set(news.slugLocked ?? false);
                     this.form.patchValue({ slug: news.slug });
                     this.form.markAsPristine();
-                    this.notice.set(
+                    this.notifications.update(pending, 'success',
                         publishAfterSave
                             ? 'Новость опубликована на сайте. Теперь можно отправить анонс в ВК.'
                             : 'Изменения сохранены. Публикация в ВК выполняется отдельно.',
@@ -299,12 +303,12 @@ export class NewsEditorPageComponent implements OnInit, OnDestroy {
                         );
                 },
                 error: (error) =>
-                    this.error.set(
+                    this.notifications.update(pending, 'error', saved ? 'Изменения сохранены, но новость не опубликована' : 'Не удалось сохранить новость', { detail:
                         Array.isArray(error?.error?.message)
                             ? error.error.message.join('. ')
                             : error?.error?.message ||
-                                  'Не удалось сохранить новость',
-                    ),
+                                  'Проверьте соединение и повторите попытку.',
+                    }),
             });
     }
 
@@ -386,7 +390,7 @@ export class NewsEditorPageComponent implements OnInit, OnDestroy {
                 .subscribe({
                     next: (result) => {
                         this.vkConnection.set(result);
-                        this.notice.set(
+                        this.notifications.info(
                             result.message ?? 'Подключение проверено',
                         );
                     },
@@ -421,7 +425,7 @@ export class NewsEditorPageComponent implements OnInit, OnDestroy {
         );
     }
 
-    sendVk(retry = false): void {
+    async sendVk(retry = false): Promise<void> {
         const id = this.newsId();
         if (!id || !this.published() || this.vkBusy() || this.saving()) return;
         if (
@@ -435,13 +439,14 @@ export class NewsEditorPageComponent implements OnInit, OnDestroy {
         }
         const uncertain = this.vkPublication()?.status === 'unknown';
         if (
-            !confirm(
-                uncertain
+            !(await this.confirmation.confirm(
+                 uncertain
                     ? 'Проверьте стену сообщества ВК. Подтверждаете, что пост НЕ появился? Повтор может создать дубль, если пост уже существует.'
                     : retry
                       ? 'Повторить отправку ранее сохранённого текста и ссылки?'
                       : 'Опубликовать анонс в подключённом сообществе ВК?',
-            )
+                 'Отправить в ВК',
+             ))
         )
             return;
         this.vkBusy.set(true);
@@ -450,7 +455,13 @@ export class NewsEditorPageComponent implements OnInit, OnDestroy {
             (retry ? this.api.retryVk(id, uncertain) : this.api.sendVk(id))
                 .pipe(finalize(() => this.vkBusy.set(false)))
                 .subscribe({
-                    next: (result) => this.vkPublication.set(result),
+                    next: (result) => {
+                        this.vkPublication.set(result);
+                        if (result.status === 'published') this.notifications.success('Анонс опубликован в ВК');
+                        else if (result.status === 'failed') this.notifications.error(result.errorMessage || 'Не удалось опубликовать анонс');
+                        else if (result.status === 'unknown') this.notifications.warning('Проверьте стену ВК перед повторной отправкой');
+                        else this.notifications.info('Анонс отправлен на публикацию');
+                    },
                     error: (error) => {
                         this.vkError.set(
                             error?.error?.message ||

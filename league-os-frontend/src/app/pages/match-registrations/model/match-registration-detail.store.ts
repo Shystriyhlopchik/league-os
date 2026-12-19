@@ -1,3 +1,4 @@
+import { NotificationService } from '../../../shared/ui/notification';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { EMPTY } from 'rxjs';
 import { catchError, finalize, switchMap, tap } from 'rxjs/operators';
@@ -7,6 +8,7 @@ import { MatchRegistration } from '../../../entities/match-service/model/match-s
 
 @Injectable()
 export class MatchRegistrationDetailStore {
+    private readonly notifications = inject(NotificationService);
     private readonly api = inject(MatchServiceApi);
 
     readonly registration = signal<MatchRegistration | null>(null);
@@ -16,7 +18,6 @@ export class MatchRegistrationDetailStore {
     readonly isApproving = signal(false);
     readonly isDirty = signal(false);
     readonly error = signal<string | null>(null);
-    readonly message = signal<string | null>(null);
     readonly selectedCount = computed(() => this.selectedIds().size);
 
     load(
@@ -57,7 +58,6 @@ export class MatchRegistrationDetailStore {
             : selectedIds.delete(teamPlayerId);
         this.selectedIds.set(selectedIds);
         this.isDirty.set(true);
-        this.message.set(null);
     }
 
     save(
@@ -70,7 +70,6 @@ export class MatchRegistrationDetailStore {
     ): void {
         this.isSaving.set(true);
         this.error.set(null);
-        this.message.set(null);
 
         const request = correctionMode
             ? this.api.saveFinishedMatchRegistration(
@@ -94,7 +93,7 @@ export class MatchRegistrationDetailStore {
             .pipe(
                 tap((registration) => {
                     this.applyRegistration(registration);
-                    this.message.set(
+                    this.notifications.success(
                         correctionMode
                             ? 'Протокол участников сохранён'
                             : officialMode
@@ -123,13 +122,12 @@ export class MatchRegistrationDetailStore {
         }
         this.isSaving.set(true);
         this.error.set(null);
-        this.message.set(null);
         this.api
             .returnMatchRegistration(matchId, teamId, reason.trim())
             .pipe(
                 tap((registration) => {
                     this.applyRegistration(registration);
-                    this.message.set('Состав возвращён команде на доработку');
+                    this.notifications.success('Состав возвращён команде на доработку');
                 }),
                 catchError((error) => {
                     this.error.set(
@@ -142,24 +140,34 @@ export class MatchRegistrationDetailStore {
             .subscribe();
     }
 
-    approve(matchId: number, teamId: number): void {
+    approve(matchId: number, teamId: number, onSaved?: () => void): void {
         this.isApproving.set(true);
         this.error.set(null);
-        this.message.set(null);
 
         this.api
             .saveMatchRegistration(matchId, teamId, [...this.selectedIds()])
             .pipe(
                 switchMap(() =>
-                    this.api.approveMatchRegistration(matchId, teamId),
+                    this.api.approveMatchRegistration(matchId, teamId).pipe(
+                        // PUT already persisted the draft, even when the subsequent send failed.
+                        catchError((error) => {
+                            onSaved?.();
+                            this.error.set(
+                                error?.error?.message ||
+                                    'Заявка сохранена, но не отправлена. Попробуйте ещё раз.',
+                            );
+                            return EMPTY;
+                        }),
+                    ),
                 ),
                 tap((registration) => {
                     this.applyRegistration(registration);
-                    this.message.set('Заявка отправлена судье');
+                    this.notifications.success('Заявка отправлена судье');
+                    onSaved?.();
                 }),
                 catchError((error) => {
                     this.error.set(
-                        error?.error?.message || 'Не удалось утвердить заявку',
+                        error?.error?.message || 'Не удалось сохранить заявку',
                     );
 
                     return EMPTY;

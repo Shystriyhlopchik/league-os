@@ -117,7 +117,7 @@ export class TournamentBuilderStore {
         this.persist();
     }
 
-    markSaved(message = 'Черновик сохранён'): void {
+    markSaved(message: string | null = null): void {
         this.state.update((current) => ({
             ...current,
             savedAt: new Date().toISOString(),

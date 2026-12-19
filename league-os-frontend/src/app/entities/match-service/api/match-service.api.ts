@@ -9,8 +9,11 @@ import {
     CreateMatchServiceEventResponse,
     MatchProtocolData,
     MatchProtocolEvent,
+    FinishedMatch,
     MatchServiceMatch,
+    OverdueMatch,
     MatchRegistration,
+    RegistrationMatch,
     MatchServiceSession,
     StartEventRecordingDto,
     StartEventRecordingResponse,
@@ -48,20 +51,20 @@ export class MatchServiceApi {
         );
     }
 
-    getOverdueMatches(): Observable<MatchServiceMatch[]> {
-        return this.http.get<MatchServiceMatch[]>(
+    getOverdueMatches(): Observable<OverdueMatch[]> {
+        return this.http.get<OverdueMatch[]>(
             `${this.apiUrl}/match-service/overdue-matches`,
         );
     }
 
-    getFinishedMatches(): Observable<MatchServiceMatch[]> {
-        return this.http.get<MatchServiceMatch[]>(
+    getFinishedMatches(): Observable<FinishedMatch[]> {
+        return this.http.get<FinishedMatch[]>(
             `${this.apiUrl}/match-service/finished-matches`,
         );
     }
 
-    getRegistrationMatches(): Observable<MatchServiceMatch[]> {
-        return this.http.get<MatchServiceMatch[]>(
+    getRegistrationMatches(): Observable<RegistrationMatch[]> {
+        return this.http.get<RegistrationMatch[]>(
             `${this.apiUrl}/match-service/registration-matches`,
         );
     }

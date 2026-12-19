@@ -1,0 +1,101 @@
+<dialog
+    #picker
+    aria-labelledby="picker-heading"
+    (click)="$event.target === picker && picker.close()"
+>
+    <div class="sheet">
+        <header>
+            <div>
+                <small>{{ options?.team?.name }}</small>
+                <h3 id="picker-heading">{{ options?.title }}</h3>
+            </div>
+            <button
+                type="button"
+                class="close"
+                autofocus
+                aria-label="Закрыть выбор игрока"
+                (click)="picker.close()"
+            >
+                ×
+            </button>
+        </header>
+        <label>
+            <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+            >
+                <circle cx="10" cy="10" r="7" />
+                <path d="M15 15l6 6" />
+            </svg>
+            <input
+                #search
+                type="search"
+                aria-label="Поиск по фамилии или номеру"
+                placeholder="Фамилия или номер"
+                autocomplete="off"
+                (input)="query = search.value"
+                (keydown.enter)="chooseOnlyMatch($event)"
+            />
+        </label>
+        <div class="players">
+            @for (player of results; track player.id) {
+                <button
+                    type="button"
+                    class="player"
+                    [attr.aria-pressed]="player.id === options?.selected"
+                    (click)="choose(player)"
+                >
+                    <b>{{ player.shirtNumber ?? "—" }}</b>
+                    <span class="avatar" aria-hidden="true">
+                        {{ player.firstName[0] }}{{ player.lastName[0] }}
+                        @if (player.photoUrl) {
+                            <img
+                                #image
+                                [src]="photoUrl(player.photoUrl)"
+                                alt=""
+                                (error)="image.hidden = true"
+                            />
+                        }
+                    </span>
+                    <span>
+                        <strong>{{ player.lastName }}</strong>
+                        <small
+                            >{{ player.firstName }}
+                            {{ player.middleName }}</small
+                        >
+                    </span>
+                    @if (player.id === options?.selected) {
+                        <b>✓</b>
+                    }
+                </button>
+            } @empty {
+                @if (options && !options.players.length) {
+                    <p>В составе пока нет игроков</p>
+                    <button
+                        class="link"
+                        type="button"
+                        (click)="
+                            picker.close(); openRoster.emit(options.team.id)
+                        "
+                    >
+                        Проверить состав →
+                    </button>
+                } @else if (query) {
+                    <p role="status">Игроки не найдены</p>
+                    <button
+                        type="button"
+                        class="link"
+                        (click)="query = search.value = ''; search.focus()"
+                    >
+                        Очистить поиск
+                    </button>
+                } @else {
+                    <p>Нет других игроков для выбора</p>
+                }
+            }
+        </div>
+    </div>
+</dialog>

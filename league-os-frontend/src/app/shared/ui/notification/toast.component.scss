@@ -1,0 +1,62 @@
+:host {
+    --tone: #93ceff;
+    display: flex;
+    align-items: flex-start;
+    position: relative;
+    overflow: hidden;
+    gap: 12px;
+    padding: 16px 10px 16px 16px;
+    background: #22292a;
+    border: 1px solid #40494a;
+    border-radius: 12px;
+    color: var(--brand-concrete, #f0f1e9);
+    font: 600 15px/1.45 var(--brand-body-font, sans-serif);
+    box-shadow: 0 8px 32px #0005;
+    animation: enter 170ms ease-out;
+    pointer-events: auto;
+}
+:host([data-kind=success]) { --tone: var(--brand-accent, #d6ff3f); }
+:host([data-kind=error]) { --tone: #ff6b6b; }
+:host([data-kind=warning]) { --tone: #ffd078; }
+:host([data-kind=loading]) {
+    --tone: #a5afa7;
+    .icon { animation: spin 1s linear infinite; }
+}
+svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    width: 20px;
+}
+.icon { width: 22px; color: var(--tone); flex-shrink: 0; }
+.body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.detail { margin-top: 4px; font-size: 13px; font-weight: 500; color: #c1cccd; }
+button {
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+    border-radius: 6px;
+    &:focus-visible { outline: 2px solid var(--tone); }
+    &:hover { background: #ffffff10; }
+}
+.close { display: grid; place-items: center; width: 40px; height: 40px; margin: -9px -4px; color: #c1cccd; }
+.action { margin: 6px 0 -6px -6px; padding: 6px; color: var(--brand-accent, #d6ff3f); }
+.time {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--tone);
+    transform-origin: left;
+    animation: drain linear forwards;
+}
+:host(.paused) .time { animation-play-state: paused; }
+@keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+@keyframes drain { to { transform: scaleX(0); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    :host, :host([data-kind=loading]) .icon { animation: none; }
+    .time { animation: none; }
+}

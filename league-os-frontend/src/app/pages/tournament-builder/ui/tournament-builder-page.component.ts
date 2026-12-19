@@ -1,3 +1,4 @@
+import { NotificationService } from '../../../shared/ui/notification';
 import {
     CdkDragDrop,
     DragDropModule,
@@ -85,6 +86,7 @@ const STEP_ERROR_HINTS: string[][] = [
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TournamentBuilderPageComponent implements OnInit {
+    private readonly notifications = inject(NotificationService);
     readonly store = inject(TournamentBuilderStore);
     private readonly route = inject(ActivatedRoute);
     private readonly teamsApi = inject(TeamsApi);
@@ -386,7 +388,7 @@ export class TournamentBuilderPageComponent implements OnInit {
                 ),
             );
             await this.loadPreparationCalendar();
-            this.store.notice.set(
+            this.notifications.success(
                 'Пары сформированы. Назначьте всем матчам дату, время и площадку. До запуска они скрыты из публичного календаря.',
             );
         } catch (error) {
@@ -480,7 +482,7 @@ export class TournamentBuilderPageComponent implements OnInit {
             );
             this.manualEditorOpen.set(false);
             await this.loadPreparationCalendar();
-            this.store.notice.set(
+            this.notifications.success(
                 'Матч сохранён. Проверьте дату, время и площадку. Перед запуском календарь должен быть полным.',
             );
         } catch (error) {
@@ -517,7 +519,7 @@ export class TournamentBuilderPageComponent implements OnInit {
             if (this.editingMatchId === matchId)
                 this.manualEditorOpen.set(false);
             await this.loadPreparationCalendar();
-            this.store.notice.set(
+            this.notifications.success(
                 'Матч убран из календаря. История сохранена; перед запуском добавьте недостающую пару.',
             );
         } catch (error) {
@@ -546,7 +548,7 @@ export class TournamentBuilderPageComponent implements OnInit {
             this.resetCalendarConfirmed = false;
             this.manualEditorOpen.set(false);
             await this.loadPreparationCalendar();
-            this.store.notice.set(
+            this.notifications.success(
                 'Подготовленные матчи отменены и скрыты. Можно изменить группы и сформировать новые пары. История матчей сохранена.',
             );
         } catch (error) {
@@ -577,7 +579,7 @@ export class TournamentBuilderPageComponent implements OnInit {
                 ),
             );
             await this.loadPreparationCalendar();
-            this.store.notice.set(
+            this.notifications.success(
                 'Дата и площадка сохранены. Матч появится в публичном календаре после запуска турнира.',
             );
         } catch (error) {
@@ -964,7 +966,8 @@ export class TournamentBuilderPageComponent implements OnInit {
 
             if (this.store.structureLocked()) {
                 this.store.setIssues([]);
-                this.store.markSaved('Данные турнира обновлены');
+                this.store.markSaved();
+            this.notifications.success('Данные турнира обновлены');
                 return;
             }
 
@@ -1111,7 +1114,8 @@ export class TournamentBuilderPageComponent implements OnInit {
                   );
             this.store.patch({ ruleVersionId: rule.id });
             this.store.setIssues([]);
-            this.store.markSaved(
+            this.store.markSaved();
+            this.notifications.success(
                 creating
                     ? 'Турнир создан без команд. Следующий шаг — открыть приём заявок.'
                     : 'Настройки турнира сохранены',
@@ -1192,7 +1196,8 @@ export class TournamentBuilderPageComponent implements OnInit {
             this.store.patch({
                 lifecycleStatus: result.lifecycleStatus ?? 'published',
             });
-            this.store.markSaved(
+            this.store.markSaved();
+            this.notifications.success(
                 'Турнир запущен. Подготовленные матчи доступны в публичном календаре.',
             );
         } catch (error) {

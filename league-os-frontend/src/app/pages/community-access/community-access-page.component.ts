@@ -1,3 +1,4 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -27,6 +28,8 @@ import { TeamAccessRequestsComponent } from './team-access-requests.component';
     styleUrl: './community-access-page.component.scss',
 })
 export class CommunityAccessPageComponent {
+    private readonly notifications = inject(NotificationService);
+    private readonly confirmation = inject(ConfirmDialogService);
     private readonly api = inject(CommunityApi);
     private readonly auth = inject(AuthApi);
     readonly session = inject(SessionStore);
@@ -41,7 +44,6 @@ export class CommunityAccessPageComponent {
     readonly context = signal<CommunityContext | null>(null);
     readonly busy = signal(false);
     readonly error = signal('');
-    readonly notice = signal('');
     readonly total = signal(0);
     readonly auditTotal = signal(0);
     readonly platformAdmin = computed(() =>
@@ -139,13 +141,13 @@ export class CommunityAccessPageComponent {
             );
             this.candidates.set(users);
             if (!users.length)
-                this.notice.set(
+                this.notifications.info(
                     'Активный пользователь с таким логином или email не найден.',
                 );
         });
     }
 
-    setRole(user: CommunityUser, role: CommunityRole) {
+    async setRole(user: CommunityUser, role: CommunityRole) {
         const id = this.selectedId();
         if (!id || this.busy()) return;
         const explanation =
@@ -155,34 +157,36 @@ export class CommunityAccessPageComponent {
                   ? 'Пользователь сможет назначать администраторов этого сообщества.'
                   : 'Административный доступ и отдельные назначения на турниры будут отозваны, если они были предоставлены.';
         if (
-            !window.confirm(
-                `${user.lastName} ${user.firstName} (@${user.username})\nСообщество: ${this.selected()?.name}\nРоль: ${this.labels[role]}\n${explanation}`,
-            )
+            !(await this.confirmation.confirm(
+                 `${user.lastName} ${user.firstName} (@${user.username})\nСообщество: ${this.selected()?.name}\nРоль: ${this.labels[role]}\n${explanation}`,
+                 'Изменить роль',
+             ))
         )
             return;
         void this.run(async () => {
             await firstValueFrom(this.api.setRole(id, user.id, role));
             this.candidates.set([]);
             await this.refresh();
-            this.notice.set('Права пользователя обновлены.');
+            this.notifications.success('Права пользователя обновлены.');
         });
     }
 
-    remove(user: CommunityUser) {
+    async remove(user: CommunityUser) {
         const id = this.selectedId();
         if (
             !id ||
             this.busy() ||
-            !window.confirm(
-                `Исключить ${user.lastName} ${user.firstName} (@${user.username}) из сообщества «${this.selected()?.name}»? Доступ к его турнирам будет отозван.`,
-            )
+            !(await this.confirmation.confirm(
+                 `Исключить ${user.lastName} ${user.firstName} (@${user.username}) из сообщества «${this.selected()?.name}»? Доступ к его турнирам будет отозван.`,
+                 'Исключить', true,
+             ))
         )
             return;
         void this.run(async () => {
             await firstValueFrom(this.api.remove(id, user.id));
             this.page = 1;
             await this.refresh();
-            this.notice.set('Участие в сообществе прекращено.');
+            this.notifications.success('Участие в сообществе прекращено.');
         });
     }
 
@@ -200,7 +204,7 @@ export class CommunityAccessPageComponent {
             this.selectedId.set(created.id);
             await this.refresh();
             this.communityName = this.communitySlug = '';
-            this.notice.set('Сообщество создано. Вы назначены его владельцем.');
+            this.notifications.success('Сообщество создано', { detail: 'Вы назначены его владельцем.' });
         });
     }
 
@@ -216,9 +220,7 @@ export class CommunityAccessPageComponent {
             );
             await this.loadSelected();
             this.competitionName = this.competitionSlug = '';
-            this.notice.set(
-                'Серия соревнований создана. Теперь добавьте сезон.',
-            );
+            this.notifications.success('Серия соревнований создана', { detail: 'Теперь добавьте сезон.' });
         });
     }
 
@@ -236,7 +238,7 @@ export class CommunityAccessPageComponent {
             );
             await this.loadSelected();
             this.seasonName = this.seasonSlug = '';
-            this.notice.set('Сезон создан. Можно создавать его турниры.');
+            this.notifications.success('Сезон создан', { detail: 'Можно создавать его турниры.' });
         });
     }
 
@@ -252,7 +254,6 @@ export class CommunityAccessPageComponent {
         if (this.busy()) return;
         this.busy.set(true);
         this.error.set('');
-        this.notice.set('');
         try {
             await action();
         } catch (error: any) {

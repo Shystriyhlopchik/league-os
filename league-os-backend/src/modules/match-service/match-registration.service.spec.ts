@@ -19,6 +19,7 @@ describe('MatchServiceService registration editing', () => {
       findOne: jest.fn(),
     };
     const matchRosterRepository = {
+      createQueryBuilder: jest.fn(),
       findOne: jest.fn(),
     };
     const matchRosterPlayerRepository = {
@@ -269,7 +270,8 @@ describe('MatchServiceService registration editing', () => {
   });
 
   it('keeps scheduled matches available after their kickoff time', async () => {
-    const { service, matchRepository, usersService } = buildService();
+    const { service, matchRepository, matchRosterRepository, usersService } =
+      buildService();
     const query = {
       innerJoinAndSelect: jest.fn().mockReturnThis(),
       leftJoinAndSelect: jest.fn().mockReturnThis(),
@@ -281,6 +283,10 @@ describe('MatchServiceService registration editing', () => {
         {
           ...match,
           tournamentId: 1,
+          tournament: {
+            registrationRequired: true,
+            season: { competition: { communityId: 1 } },
+          },
           matchDatetime: new Date('2020-01-01T12:00:00Z'),
           status: MatchStatus.SCHEDULED,
           homeScore: 0,
@@ -295,7 +301,53 @@ describe('MatchServiceService registration editing', () => {
       roles: [{ code: RoleCode.Admin }],
     });
 
-    await expect(service.findRegistrationMatches(40)).resolves.toHaveLength(1);
+    const roster = {
+      matchId: 10,
+      teamId: 20,
+      selectedCount: '7',
+      isApproved: false,
+      isSubmitted: false,
+      workflowHistory: [{ action: 'returned', reason: 'Уточните состав' }],
+    };
+    const getRawMany = jest
+      .fn()
+      .mockResolvedValue([roster, { ...roster, teamId: 30 }]);
+    matchRosterRepository.createQueryBuilder.mockReturnValue({
+      leftJoin: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      addSelect: jest.fn().mockReturnThis(),
+      groupBy: jest.fn().mockReturnThis(),
+      getRawMany,
+    });
+    const [result] = await service.findRegistrationMatches(40);
+    expect(result.minimumPlayers).toBe(5);
+    expect(result.maximumPlayers).toBe(12);
+    expect(result.registrations).toEqual([
+      {
+        teamId: 20,
+        selectedCount: 7,
+        status: 'returned',
+        reviewComment: 'Уточните состав',
+      },
+    ]);
+    for (const [status, rows] of [
+      ['new', []],
+      ['draft', [{ ...roster, workflowHistory: [] }]],
+      ['submitted', [{ ...roster, isSubmitted: true }]],
+      ['approved', [{ ...roster, isSubmitted: true, isApproved: true }]],
+    ] as const) {
+      getRawMany.mockResolvedValueOnce(rows);
+      const [matchDto] = await service.findRegistrationMatches(40);
+      expect(matchDto.registrations).toEqual([
+        {
+          teamId: 20,
+          selectedCount: rows.length ? 7 : 0,
+          status,
+          reviewComment: null,
+        },
+      ]);
+    }
     expect(query.where).toHaveBeenCalledWith('match.status = :status', {
       status: MatchStatus.SCHEDULED,
     });

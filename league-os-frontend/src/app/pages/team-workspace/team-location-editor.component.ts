@@ -1,3 +1,4 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import {
     Component,
     computed,
@@ -40,9 +41,6 @@ interface LocationForm {
         </p>
         @if (error()) {
             <p role="alert" class="error">{{ error() }}</p>
-        }
-        @if (notice()) {
-            <p role="status" class="notice">{{ notice() }}</p>
         }
         @if (disabled()) {
             <p class="hint">Сначала сохраните изменения карточки команды.</p>
@@ -215,6 +213,8 @@ interface LocationForm {
     `,
 })
 export class TeamLocationEditorComponent {
+    private readonly notifications = inject(NotificationService);
+    private readonly confirmation = inject(ConfirmDialogService);
     readonly communityId = input.required<number>();
     readonly teamId = input.required<number>();
     readonly expectedVersion = input.required<number>();
@@ -223,7 +223,6 @@ export class TeamLocationEditorComponent {
     readonly saved = output<TeamProfileView>();
     readonly busy = signal(false);
     readonly error = signal('');
-    readonly notice = signal('');
     readonly form = signal<LocationForm>({
         latitude: null,
         longitude: null,
@@ -298,7 +297,6 @@ export class TeamLocationEditorComponent {
     }
     edit<K extends keyof LocationForm>(key: K, value: LocationForm[K]) {
         this.form.update((f) => ({ ...f, [key]: value }));
-        this.notice.set('');
     }
     pick(point: { latitude: number; longitude: number }) {
         if (this.disabled() || this.busy()) return;
@@ -307,7 +305,6 @@ export class TeamLocationEditorComponent {
             latitude: Number(point.latitude.toFixed(6)),
             longitude: Number(point.longitude.toFixed(6)),
         }));
-        this.notice.set('');
     }
     async save() {
         if (!this.valid() || this.disabled() || this.busy()) return;
@@ -325,9 +322,10 @@ export class TeamLocationEditorComponent {
         if (
             this.disabled() ||
             this.busy() ||
-            !window.confirm(
-                'Убрать подтверждённую отметку команды с публичной карты?',
-            )
+            !(await this.confirmation.confirm(
+                 'Убрать подтверждённую отметку команды с публичной карты?',
+                 'Убрать с карты', true,
+             ))
         )
             return;
         await this.persist(null);
@@ -335,7 +333,6 @@ export class TeamLocationEditorComponent {
     private async persist(location: TeamMapLocation | null) {
         this.busy.set(true);
         this.error.set('');
-        this.notice.set('');
         try {
             const view = await firstValueFrom(
                 this.api.updateMap(
@@ -347,7 +344,7 @@ export class TeamLocationEditorComponent {
             );
             this.saved.emit(view);
             this.savedForm.set(JSON.stringify(this.form()));
-            this.notice.set(
+            this.notifications.success(
                 location
                     ? 'Местоположение подтверждено и опубликовано на карте'
                     : 'Отметка удалена с карты',

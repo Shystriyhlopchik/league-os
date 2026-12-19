@@ -11,6 +11,7 @@ import { EMPTY, Subscription } from 'rxjs';
 import { catchError, finalize, switchMap, tap } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { cardTier } from '../../entities/player-card/model/card-tier';
 import { PlayerCardsApi } from '../../entities/player-card/api/player-cards.api';
 import {
     PlayerCard,
@@ -166,12 +167,7 @@ export class PlayersPageComponent implements OnInit {
         this.failedPhotoIds.set(failedIds);
     }
 
-    cardTier(ovr: number): string {
-        if (ovr >= 90) return 'elite';
-        if (ovr >= 80) return 'gold';
-        if (ovr >= 70) return 'silver';
-        return 'bronze';
-    }
+    readonly cardTier = cardTier;
 
     pluralForm(
         value: number,

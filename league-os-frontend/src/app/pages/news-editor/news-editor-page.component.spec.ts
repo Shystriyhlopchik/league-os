@@ -1,3 +1,4 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
@@ -128,13 +129,13 @@ describe('NewsEditorPageComponent', () => {
         expect(api.sendVk).not.toHaveBeenCalled();
     });
 
-    it('does not send a draft or unsaved changes', () => {
+    it('does not send a draft or unsaved changes', async () => {
         const page = ready();
         page.published.set(false);
-        page.sendVk();
+        await page.sendVk();
         page.published.set(true);
         page.form.markAsDirty();
-        page.sendVk();
+        await page.sendVk();
         expect(api.sendVk).not.toHaveBeenCalled();
         expect(page.vkError()).toContain('сохраните');
     });
@@ -174,13 +175,13 @@ describe('NewsEditorPageComponent', () => {
         expect(api.update).toHaveBeenCalledTimes(1);
     });
 
-    it('requires confirmation and blocks double clicks while enqueuing', () => {
+    it('requires confirmation and blocks double clicks while enqueuing', async () => {
         const page = ready();
         const pending = new Subject<NewsPublication>();
-        spyOn(window, 'confirm').and.returnValue(true);
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(true);
         api.sendVk.and.returnValue(pending);
-        page.sendVk();
-        page.sendVk();
+        await page.sendVk();
+        await page.sendVk();
         expect(api.sendVk).toHaveBeenCalledTimes(1);
         pending.next(job);
         pending.complete();
@@ -188,14 +189,14 @@ describe('NewsEditorPageComponent', () => {
         expect(page.vkBusy()).toBeFalse();
     });
 
-    it('requires checking the VK wall before retrying an unknown result', () => {
+    it('requires checking the VK wall before retrying an unknown result', async () => {
         const page = ready();
         page.vkPublication.set({ ...job, status: 'unknown' });
-        const confirm = spyOn(window, 'confirm').and.returnValue(false);
-        page.sendVk(true);
+        const confirm = spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(false);
+        await page.sendVk(true);
         expect(api.retryVk).not.toHaveBeenCalled();
-        confirm.and.returnValue(true);
-        page.sendVk(true);
+        confirm.and.resolveTo(true);
+        await page.sendVk(true);
         expect(api.retryVk).toHaveBeenCalledWith(11, true);
     });
 
@@ -247,13 +248,14 @@ describe('NewsEditorPageComponent', () => {
         );
     });
 
-    it('does not mention link cards in the manual retry confirmation', () => {
+    it('does not mention link cards in the manual retry confirmation', async () => {
         const page = ready();
         page.vkPublication.set({ ...job, status: 'failed' });
-        const confirm = spyOn(window, 'confirm').and.returnValue(true);
-        page.sendVk(true);
+        const confirm = spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(true);
+        await page.sendVk(true);
         expect(confirm).toHaveBeenCalledWith(
             'Повторить отправку ранее сохранённого текста и ссылки?',
+            'Отправить в ВК',
         );
         expect(api.retryVk).toHaveBeenCalledWith(11, false);
     });
@@ -271,7 +273,7 @@ describe('NewsEditorPageComponent', () => {
             }),
         );
         page.checkConnection();
-        expect(page.notice()).toContain('Пост не создан');
+        expect(TestBed.inject(NotificationService).visible().at(-1)?.title).toContain('Пост не создан');
         expect(api.sendVk).not.toHaveBeenCalled();
         expect(page.vkConnection()?.publicationVerified).toBeFalse();
     });

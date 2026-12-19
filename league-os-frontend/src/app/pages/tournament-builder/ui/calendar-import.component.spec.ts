@@ -1,3 +1,4 @@
+import { NotificationService } from '../../../shared/ui/notification';
 import { provideHttpClient } from '@angular/common/http';
 import {
     HttpTestingController,
@@ -148,7 +149,7 @@ describe('CalendarImportComponent', () => {
         await pending;
         expect(emitted).toHaveBeenCalled();
         expect(component.preview()).toBeNull();
-        expect(component.notice()).toContain('Добавлено: 1');
+        expect(TestBed.inject(NotificationService).visible().at(-1)?.title).toContain('Добавлено: 1');
     });
     it('blocks invalid previews and exposes row-level diagnostics', async () => {
         const pending = upload(new File(['xlsx'], 'calendar.xlsx'));

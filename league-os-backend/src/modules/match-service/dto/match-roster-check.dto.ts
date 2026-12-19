@@ -35,7 +35,7 @@ export class MatchRosterCheckDto {
     };
     resolutionType?: MatchResolutionType;
     technicalResultReason?: string;
-    matchDatetime?: Date;
+    matchDatetime?: string;
     venueName?: string;
     homeTeam: MatchRosterTeamDto;
     awayTeam: MatchRosterTeamDto;

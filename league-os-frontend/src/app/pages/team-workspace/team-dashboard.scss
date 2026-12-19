@@ -1,0 +1,407 @@
+.team-board {
+    width: min(1180px, 92%);
+    margin: 0 auto 72px;
+    font-size: 14px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+.page-heading {
+    padding: 42px 6px;
+    background:
+        linear-gradient(
+            90deg,
+            var(--brand-asphalt) 18%,
+            transparent 80%,
+            var(--brand-asphalt)
+        ),
+        linear-gradient(0deg, var(--brand-asphalt), transparent 40%, #15191970),
+        url("/brand/photos/team-emotion.jpg") right 38% / 65% auto no-repeat;
+}
+.page-heading a,
+.eyebrow {
+    color: var(--lime);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    font-weight: 800;
+}
+h1 {
+    font-size: clamp(32px, 4.2vw, 58px);
+    transform: skew(-7deg);
+    width: fit-content;
+    margin-top: 6px;
+    letter-spacing: -0.03em;
+}
+h1 span,
+.unsaved,
+.empty-symbol {
+    color: var(--lime);
+}
+.toolbar,
+.club-meta,
+.capacity,
+.captain-line,
+.admin-link,
+.save-bar,
+.tournament-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.toolbar {
+    margin: 5px 0 25px;
+    flex-wrap: wrap;
+}
+.section-nav {
+    display: flex;
+    gap: 6px;
+}
+.section-nav [aria-current] {
+    background: var(--lime);
+    color: #111814;
+    border-color: var(--lime);
+}
+.section-nav button:first-child span {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #7773;
+    font-size: 12px;
+}
+.section-nav button:nth-child(3) {
+    gap: 0;
+    white-space: pre;
+}
+.team-switch {
+    flex: 1 1 270px;
+    max-width: 380px;
+}
+.team-switch select {
+    font-size: 13px;
+    font-weight: 750;
+    background: #192120;
+    text-overflow: ellipsis;
+}
+.team-content {
+    min-width: 0;
+}
+.team-layout {
+    display: grid;
+    grid-template-columns: minmax(320px, 0.87fr) minmax(0, 1.55fr);
+    gap: 22px;
+    align-items: start;
+}
+.club-card {
+    background: var(--brand-surface);
+    border: 1px solid #303a39;
+    border-radius: 12px;
+    overflow: hidden;
+}
+.pitch {
+    background:
+        radial-gradient(
+            circle at 95% 55%,
+            transparent 64px,
+            #c7fada1c 65px 66px,
+            transparent 67px
+        ),
+        linear-gradient(
+            90deg,
+            transparent 94%,
+            #c7fada1c 94% calc(94% + 2px),
+            transparent calc(94% + 2px)
+        ),
+        radial-gradient(ellipse at 75% 0, #294e3d, #152820);
+    padding: 20px;
+}
+.club-meta {
+    font-size: 12px;
+    color: #d0dcd7;
+}
+.published,
+.badge[data-state="approved"] {
+    background: #192d20;
+    color: var(--lime);
+    border-color: #bfff433d;
+}
+.identity {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin: 24px 0 8px;
+}
+.identity h2 {
+    font-size: clamp(24px, 2.3vw, 34px);
+}
+.identity p {
+    color: #cedbd5;
+    font-size: 13px;
+    margin-top: 5px;
+}
+.crest {
+    flex: none;
+    width: 70px;
+    height: 74px;
+}
+.crest img,
+.crest span {
+    height: 100%;
+    width: 100%;
+    object-fit: contain;
+}
+.crest span {
+    display: grid;
+    place-items: center;
+    clip-path: polygon(
+        50% 0,
+        95% 12%,
+        90% 68%,
+        75% 84%,
+        50% 100%,
+        25% 84%,
+        10% 68%,
+        5% 12%
+    );
+    background:
+        linear-gradient(115deg, #ffffff33 48%, #0002 49%),
+        var(--team-color, #40554c);
+    color: white;
+    text-shadow: 0 1px 5px #000b;
+    font: 700 26px var(--brand-display-font);
+}
+.club-body {
+    padding: 20px;
+}
+.capacity small,
+.captain-line,
+dt {
+    color: var(--muted);
+}
+.meter {
+    height: 6px;
+    margin-top: 10px;
+    background: #46504d;
+    overflow: hidden;
+    mask: repeating-linear-gradient(
+        90deg,
+        black 0 calc(100% / var(--slots) - 3px),
+        transparent 0 calc(100% / var(--slots))
+    );
+}
+.meter i {
+    height: 100%;
+    display: block;
+    background: var(--lime);
+}
+.captain-line {
+    margin-top: 19px;
+    font-size: 13px;
+}
+.captain-line strong {
+    color: white;
+    text-align: right;
+}
+.club-link,
+.unsaved {
+    width: 100%;
+    margin-top: 16px;
+}
+.club-link {
+    justify-content: space-between;
+}
+.club-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 10px;
+}
+.club-actions button {
+    padding-inline: 6px;
+}
+.onboarding {
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 7px;
+    color: var(--muted);
+    font-size: 13px;
+}
+.onboarding span {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    background: #313d39;
+    border-radius: 50%;
+    margin-right: 5px;
+}
+.done span {
+    color: #111814;
+    background: var(--lime);
+}
+.admin-link,
+.save-bar,
+.tournament-row {
+    flex-wrap: wrap;
+    margin-top: 18px;
+    padding: 16px 0;
+    border-top: 1px solid var(--line);
+}
+.admin-link {
+    font-size: 13px;
+}
+.compact,
+.add-flow {
+    margin-bottom: 20px;
+}
+.welcome,
+.add-flow {
+    max-width: 780px;
+    margin-inline: auto;
+}
+.welcome {
+    padding-block: 42px;
+    text-align: center;
+}
+.empty-symbol {
+    font-size: 36px;
+}
+.centered {
+    justify-content: center;
+}
+.facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+    gap: 16px;
+}
+dt {
+    font-size: 12px;
+}
+dd {
+    margin: 4px 0;
+}
+.description {
+    white-space: pre-line;
+    margin-top: 6px;
+}
+.grid + label,
+.inset > label,
+.inset form label + label,
+.inset button,
+.tournament-row .badge {
+    margin-top: 10px;
+}
+.tournament-row .button {
+    background: var(--lime);
+    color: #111814;
+}
+@media (max-width: 940px) {
+    .team-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+    .team-switch {
+        max-width: none;
+        order: -1;
+    }
+    .section-nav {
+        flex: 1 0 auto;
+    }
+    .section-nav button {
+        flex: auto;
+    }
+    .pitch {
+        padding: 13px 16px;
+    }
+    .identity {
+        margin: 8px 0 0;
+        gap: 12px;
+    }
+    .crest {
+        width: 48px;
+        height: 52px;
+    }
+    .crest span {
+        font-size: 19px;
+    }
+    .club-body {
+        padding: 12px 16px;
+    }
+    .captain-line,
+    a.club-link {
+        display: none;
+    }
+}
+@media (max-width: 780px) {
+    .page-heading {
+        padding: 26px 4px;
+        background-size:
+            auto,
+            auto,
+            85% auto;
+    }
+    .toolbar {
+        gap: 8px;
+        margin-bottom: 14px;
+    }
+    .section-nav {
+        flex-basis: 100%;
+    }
+    .team-switch {
+        flex-basis: 100%;
+    }
+    .admin-link {
+        gap: 5px;
+    }
+}
+@media (max-width: 540px) {
+    .section-nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 5px;
+    }
+    .section-nav:not(:has(> button:nth-child(4))) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .section-nav:not(:has(> button:nth-child(4))) .extended {
+        display: none;
+    }
+    .section-nav button {
+        padding-inline: 4px;
+    }
+    .club {
+        display: contents;
+    }
+    .club-actions {
+        order: 1;
+        margin-top: 0;
+    }
+    .pitch {
+        padding: 10px 14px;
+    }
+    .club-body {
+        padding: 10px 14px;
+    }
+    .identity {
+        margin-top: 5px;
+    }
+    .capacity {
+        font-size: 13px;
+    }
+    .meter {
+        margin-top: 6px;
+    }
+    .tournament-row .button {
+        width: 100%;
+    }
+    h1 {
+        font-size: 28px;
+    }
+    .identity h2 {
+        font-size: 22px;
+    }
+    .identity p {
+        font-size: 12px;
+        margin-top: 3px;
+    }
+}

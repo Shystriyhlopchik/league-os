@@ -1,3 +1,4 @@
+import { NotificationService } from '../../../shared/ui/notification';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -24,6 +25,7 @@ import {
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CalendarImportComponent {
+    private readonly notifications = inject(NotificationService);
     readonly tournamentId = input(0);
     readonly stageId = input(0);
     readonly disabled = input(false);
@@ -34,7 +36,6 @@ export class CalendarImportComponent {
     readonly preview = signal<CalendarImportPreview | null>(null);
     readonly needsCheck = signal(false);
     readonly error = signal('');
-    readonly notice = signal('');
     readonly fileName = signal('');
     readonly mappingKinds: { kind: CalendarImportKind; label: string }[] = [
         { kind: 'group', label: 'Группы' },
@@ -85,7 +86,6 @@ export class CalendarImportComponent {
         input.value = '';
         if (!file || this.unavailable()) return;
         this.preview.set(null);
-        this.notice.set('');
         this.error.set('');
         this.fileName.set(file.name);
         this.mode = 'append';
@@ -207,7 +207,7 @@ export class CalendarImportComponent {
             this.preview.set(null);
             this.mappings = [];
             this.replaceConfirmed = false;
-            this.notice.set(
+            this.notifications.success(
                 `Импорт завершён. Добавлено: ${result.createdMatches}, пропущено: ${result.skippedMatches}, отменено прежних матчей: ${result.cancelledMatches}.`,
             );
             this.calendarImported.emit();

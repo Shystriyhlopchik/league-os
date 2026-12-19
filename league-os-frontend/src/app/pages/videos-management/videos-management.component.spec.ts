@@ -1,3 +1,4 @@
+import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -80,7 +81,7 @@ describe('Video management', () => {
     });
     it('explains invalid fields and does not send a request', async () => {
         const fixture = await setup();
-        fixture.componentInstance.create();
+        await fixture.componentInstance.create();
         await fixture.componentInstance.save();
         fixture.detectChanges();
         expect(api.save).not.toHaveBeenCalled();
@@ -94,7 +95,7 @@ describe('Video management', () => {
     it('requires a cover for publication', async () => {
         const fixture = await setup();
         const component = fixture.componentInstance;
-        component.create();
+        await component.create();
         component.form.patchValue({
             title: 'Матч',
             source: 'https://vk.com/video-1_2',
@@ -107,7 +108,7 @@ describe('Video management', () => {
     it('saves a draft in the selected community without an uploaded cover', async () => {
         const fixture = await setup();
         const component = fixture.componentInstance;
-        component.create();
+        await component.create();
         component.form.patchValue({
             title: 'Матч',
             source: 'https://vk.com/video-1_2',
@@ -123,12 +124,12 @@ describe('Video management', () => {
             }),
         );
         expect(component.editorOpen()).toBeFalse();
-        expect(component.notice()).toContain('Черновик сохранён');
+        expect(TestBed.inject(NotificationService).visible().at(-1)?.title).toContain('Черновик сохранён');
     });
     it('keeps form contents and explains server errors', async () => {
         const fixture = await setup();
         const component = fixture.componentInstance;
-        component.create();
+        await component.create();
         component.form.patchValue({ title: 'Матч', source: 'wrong' });
         api.save.and.returnValue(
             throwError(() => ({ error: { message: 'Вставьте ссылку ВК' } })),
@@ -142,11 +143,11 @@ describe('Video management', () => {
     it('warns before losing unsaved changes', async () => {
         const fixture = await setup();
         const component = fixture.componentInstance;
-        component.create();
+        await component.create();
         component.form.markAsDirty();
-        spyOn(window, 'confirm').and.returnValue(false);
-        expect(component.canLeave()).toBeFalse();
-        component.cancel();
+        spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.resolveTo(false);
+        expect(await component.canLeave()).toBeFalse();
+        await component.cancel();
         expect(component.editorOpen()).toBeTrue();
     });
     it('clears the match when selecting another tournament', async () => {
