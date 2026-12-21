@@ -1,6 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { catchError, map, of, switchMap } from 'rxjs';
+import { TournamentExportApi } from '../../../tournament-export/tournament-export.api';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { SessionStore } from '../../../../entities/user/model/session.store';
 import { FeatureFlagsApi } from '../../../../shared/api/feature-flags.api';
@@ -36,6 +38,16 @@ export class DashboardPageComponent {
             this.modes().find((m) => m.name === this.preferences.data().mode) ??
             this.modes()[0],
     );
+    private readonly exportsApi = inject(TournamentExportApi);
+    // A regular community member can organize an individual tournament.
+    private readonly organizer = toSignal(toObservable(this.user).pipe(
+        switchMap(user => user?.communities?.length && !this.session.canManageCommunityTournaments()
+            ? this.exportsApi.available().pipe(
+                map(list => list.length ? user.id : null),
+                catchError(() => of(null)),
+            )
+            : of(null)),
+    ));
     readonly availableActions = computed(() => {
         if (!this.user()) return [];
         const league = this.session.canManageCommunityTournaments();
@@ -43,6 +55,7 @@ export class DashboardPageComponent {
         const access: DashboardAccess = {
             common: true,
             league,
+            tournamentExport: league || this.organizer() === this.user()?.id,
             admin,
             builder: league && !!this.flags()?.tournamentBuilder,
             matches: admin || league || this.session.hasRole('referee'),

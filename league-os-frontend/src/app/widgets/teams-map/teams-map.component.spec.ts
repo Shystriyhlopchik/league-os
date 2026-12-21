@@ -1,6 +1,7 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { DatePipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { StatisticsImageComponent } from '../../shared/ui/statistics-image.component';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, RouterLink } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
@@ -85,7 +86,7 @@ describe('Geographic team map explorer', () => {
         })
             .overrideComponent(TeamsMapComponent, {
                 set: {
-                    imports: [FormsModule, RouterLink, DatePipe],
+                    imports: [StatisticsImageComponent, RouterLink, DatePipe],
                     schemas: [NO_ERRORS_SCHEMA],
                 },
             })
@@ -113,17 +114,74 @@ describe('Geographic team map explorer', () => {
             fixture.nativeElement.querySelectorAll('.team-choice').length,
         ).toBe(2);
     });
-    it('filters both the map and list by name and confirmed district', () => {
-        component.query.set('без точки');
+    it('shows all teams without a search form and only places confirmed points on the map', () => {
+        expect(
+            fixture.nativeElement.querySelector('input, select, .map-filters'),
+        ).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('app-city-map'),
+        ).not.toBeNull();
+        expect(
+            fixture.nativeElement.querySelectorAll('.team-choice .pin').length,
+        ).toBe(1);
+        expect(
+            fixture.nativeElement
+                .querySelector('header a')
+                .getAttribute('href'),
+        ).toBe('/team');
+    });
+    it('shows a local city map without invented pins when no locations are public', () => {
+        component.data.set({ ...data, teams: [data.teams[1]] });
         fixture.detectChanges();
-        expect(component.filtered().length).toBe(1);
+        expect(
+            fixture.nativeElement.querySelector('.preview img'),
+        ).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('app-city-map')).toBeNull();
+        fixture.nativeElement.querySelector('.caption button').click();
+        fixture.detectChanges();
+        expect(
+            fixture.nativeElement.querySelector('app-city-map'),
+        ).not.toBeNull();
         expect(component.points()).toEqual([]);
-        component.query.set('');
-        component.district.set('Калининский');
-        expect(component.filtered().map((t) => t.id)).toEqual([2]);
+    });
+    it('returns to the same team in the list and ignores a pending response after going back', async () => {
+        const response = new Subject<TeamOverview>();
+        publicTeams.overview.and.returnValue(response);
+        const pending = component.selectTeam(2);
+        fixture.detectChanges();
+        fixture.nativeElement.querySelector('.back').click();
+        fixture.detectChanges();
+        response.next(overview());
+        await pending;
+        await settle();
+        expect(component.overview()).toBeNull();
+        expect(component.selectedTeam()).toBeNull();
+        expect(document.activeElement).toBe(
+            fixture.nativeElement.querySelector('[data-team-id="2"]'),
+        );
+    });
+    it('opens the same team panel from a marker and restores the list on Escape', async () => {
+        fixture.debugElement
+            .query(By.css('app-city-map'))
+            .triggerEventHandler('selected', 2);
+        await settle();
+        const panel = fixture.nativeElement.querySelector('.team-detail');
+        expect(panel.textContent).toContain('Калининский');
+        expect(panel.querySelector('h3').textContent).toContain(
+            'Команда центра',
+        );
+        expect(fixture.nativeElement.querySelector('.team-list')).toBeNull();
+        panel.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+        );
+        await settle();
+        expect(
+            fixture.nativeElement.querySelectorAll('.team-choice').length,
+        ).toBe(2);
     });
     it('opens a real team card on click, not incidental hover', async () => {
-        const choice = fixture.nativeElement.querySelector('.team-choice');
+        const choice =
+            fixture.nativeElement.querySelector('[data-team-id="2"]');
         choice.dispatchEvent(new MouseEvent('mouseenter'));
         fixture.detectChanges();
         expect(component.selectedTeam()).toBeNull();

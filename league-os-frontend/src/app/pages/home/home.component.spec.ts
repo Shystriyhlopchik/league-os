@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import {
     ComponentFixture,
@@ -18,6 +19,7 @@ describe('Yard editorial home', () => {
         await TestBed.configureTestingModule({
             imports: [HomeComponent],
             providers: [
+                provideHttpClient(),
                 provideRouter([]),
                 {
                     provide: TournamentsApi,
@@ -52,15 +54,15 @@ describe('Yard editorial home', () => {
             fixture.nativeElement.querySelector('[appArrowUpRight]'),
         ).toBeNull();
         const primary = fixture.nativeElement.querySelector(
-            '.league-intro__primary',
+            '.league-intro .home-actions__primary',
         );
         const secondary = fixture.nativeElement.querySelector(
-            '.league-intro__secondary',
+            '.league-intro .home-actions__secondary',
         );
-        expect(primary.textContent.trim()).toBe('На поле');
+        expect(primary.textContent.trim()).toBe('Расписание матчей');
         expect(primary.getAttribute('href')).toBe('/matches');
-        expect(secondary.textContent.trim()).toBe('Команды лиги');
-        expect(secondary.getAttribute('href')).toBe('/team');
+        expect(secondary.textContent.trim()).toBe('Турнирная таблица');
+        expect(secondary.getAttribute('href')).toBe('/statistics');
         expect(
             fixture.nativeElement.querySelectorAll('.yard-line__separator')
                 .length,
@@ -107,6 +109,11 @@ describe('Yard editorial home', () => {
             'app-top-players-ovr',
         );
         expect(topFive).not.toBeNull();
+        const stats = fixture.nativeElement.querySelector(
+            'app-home-statistics',
+        );
+        expect(stats.parentElement.firstElementChild).toBe(stats);
+        expect(stats.nextElementSibling.tagName).toBe('APP-NEWS-PREVIEW');
         expect(topFive.previousElementSibling.tagName).toBe('APP-YANDEX-AD');
         expect(
             fixture.nativeElement.querySelectorAll('app-yandex-ad').length,
@@ -152,6 +159,25 @@ describe('Yard editorial home', () => {
         expect(
             fixture.nativeElement.querySelector('.yard-line__viewport button'),
         ).toBeNull();
+    });
+    it('links the community story to teams and player search without an active tournament', () => {
+        const story: HTMLElement =
+            fixture.nativeElement.querySelector('.yard-story');
+        expect(story.getAttribute('aria-labelledby')).toBe(
+            story.querySelector('h2')!.id,
+        );
+        expect(
+            Array.from(story.querySelectorAll('a'), (link) => [
+                link.textContent?.trim(),
+                link.getAttribute('href'),
+            ]),
+        ).toEqual([
+            ['Команды лиги', '/team'],
+            ['Найти игрока', '/players'],
+        ]);
+        expect(story.querySelector('figcaption')?.textContent).toContain(
+            'IVANOV / GEOMETRIA',
+        );
     });
     it('lazy-loads the editorial image below the fold', () => {
         expect(

@@ -9,6 +9,9 @@ export type PlayerLeaderboardMetric =
 export interface PlayerLeaderboardEntryDto {
   position: number;
   value: number;
+  matches: number;
+  goals: number;
+  assists: number;
   player: {
     id: number;
     name: string;

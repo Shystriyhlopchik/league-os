@@ -1,3 +1,6 @@
+import { PlayersModule } from '../players/players.module';
+import { TournamentExportController } from './export/tournament-export.controller';
+import { TournamentExportService } from './export/tournament-export.service';
 import { Module } from '@nestjs/common';
 import { TournamentsController } from './tournaments.controller';
 import { TournamentsService } from './tournaments.service';
@@ -45,6 +48,7 @@ import { CalendarSpreadsheetService } from './scheduling/calendar-spreadsheet.se
 @Module({
   imports: [
     AuthModule,
+    PlayersModule,
     CommunitiesModule,
     RegistrationsModule,
     PlayerSuspensionsModule,
@@ -71,9 +75,10 @@ import { CalendarSpreadsheetService } from './scheduling/calendar-spreadsheet.se
       SeasonEntity,
     ]),
   ],
-  controllers: [TournamentsController],
+  controllers: [TournamentsController, TournamentExportController],
   providers: [
     TournamentsService,
+    TournamentExportService,
     TournamentLifecycleService,
     TournamentAccessService,
     TournamentAccessGuard,

@@ -5,6 +5,15 @@
     [class.news-preview--page]="archive"
     [attr.aria-busy]="store.isLoading()"
 >
+    @if (!archive) {
+        <header class="editorial-heading">
+            <div>
+                <p>На поле и за его пределами</p>
+                <h2>Жизнь лиги<span aria-hidden="true">.</span></h2>
+            </div>
+            <a routerLink="/news">Все новости</a>
+        </header>
+    }
     @if (archive && store.news().length) {
         <div class="archive">
             @for (item of store.news(); track item.id) {
@@ -22,7 +31,17 @@
     } @else if (
         !archive && (selection.featured.length || selection.feed.length)
     ) {
-        <div class="editorial" [class.only-feed]="!selection.featured.length">
+        <div
+            class="editorial"
+            [class.compact]="
+                selection.featured.length === 1 &&
+                selection.feed.length > 0 &&
+                selection.feed.length <= 2
+            "
+            [class.single-column]="
+                !selection.featured.length || !selection.feed.length
+            "
+        >
             @if (selection.featured.length) {
                 <div class="highlights">
                     @for (item of selection.featured; track item.id) {
@@ -35,10 +54,15 @@
                                 @if ($first) {
                                     <span>В центре внимания</span>
                                 }
-                                <time [attr.datetime]="item.publishedAt">{{
-                                    item.publishedAt || item.createdAt
-                                        | date: 'd MMMM y'
-                                }}</time>
+                                <time
+                                    [attr.datetime]="
+                                        item.publishedAt || item.createdAt
+                                    "
+                                    >{{
+                                        item.publishedAt || item.createdAt
+                                            | date: 'd MMMM y'
+                                    }}</time
+                                >
                             </div>
                             <h3>{{ item.title }}</h3>
                             <div class="cover">
@@ -67,18 +91,51 @@
                     }
                 </div>
             }
-            <aside aria-labelledby="feed-heading">
-                <h3 id="feed-heading">Лента новостей</h3>
-                @for (item of selection.feed; track item.id) {
-                    <a class="entry" [routerLink]="['/news', item.slug]">
-                        <time [attr.datetime]="item.publishedAt">{{
-                            item.publishedAt || item.createdAt | date: 'd MMM y'
-                        }}</time>
-                        <span>{{ item.title }}</span>
-                    </a>
-                }
-                <a class="more" routerLink="/news">Все новости</a>
-            </aside>
+            @if (selection.feed.length) {
+                <aside aria-labelledby="feed-heading">
+                    <div class="feed-heading">
+                        <h3 id="feed-heading">Лента новостей</h3>
+                        @if (pageCount() > 1) {
+                            <div class="pagination">
+                                <button
+                                    type="button"
+                                    aria-label="Предыдущие новости"
+                                    [disabled]="feedPage() === 0"
+                                    (click)="feedPage.set(feedPage() - 1)"
+                                >
+                                    ←
+                                </button>
+                                <span aria-live="polite" aria-atomic="true"
+                                    >{{ feedPage() + 1 }} /
+                                    {{ pageCount() }}</span
+                                >
+                                <button
+                                    type="button"
+                                    aria-label="Следующие новости"
+                                    [disabled]="feedPage() + 1 >= pageCount()"
+                                    (click)="feedPage.set(feedPage() + 1)"
+                                >
+                                    →
+                                </button>
+                            </div>
+                        }
+                    </div>
+                    @for (item of feedItems(); track item.id) {
+                        <a class="entry" [routerLink]="['/news', item.slug]">
+                            <time
+                                [attr.datetime]="
+                                    item.publishedAt || item.createdAt
+                                "
+                                >{{
+                                    item.publishedAt || item.createdAt
+                                        | date: 'd MMM y'
+                                }}</time
+                            >
+                            <span>{{ item.title }}</span>
+                        </a>
+                    }
+                </aside>
+            }
         </div>
     } @else if (!store.error() && !store.isLoading()) {
         <p>Новостей пока нет.</p>

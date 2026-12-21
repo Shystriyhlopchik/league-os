@@ -66,6 +66,18 @@ describe('DashboardPageComponent', () => {
         expect(routes()).toContain('/dashboard/my-teams');
     });
 
+    it('only exposes site appearance to global administrators', () => {
+        start(user);
+        const link = '/dashboard/site-appearance';
+        expect(routes()).not.toContain(link);
+        session.user.set(admin);
+        expect(routes()).not.toContain(link);
+        for (const role of ['admin', 'super_admin']) {
+            session.user.set({ ...user, roles: [role] });
+            expect(routes()).toContain(link);
+        }
+    });
+
     it('keeps global admin tools independent from community permissions', () => {
         start({ ...user, roles: ['admin'] }, true);
         expect(routes()).toContain('/dashboard/editing-protocol');

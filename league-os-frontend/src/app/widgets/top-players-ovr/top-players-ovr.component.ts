@@ -34,6 +34,7 @@ export class TopPlayersOvrComponent {
     readonly failedPhotoIds = signal<Set<number>>(new Set());
     readonly selectedPlayerId = signal<number | null>(null);
     readonly tournamentName = signal('');
+    readonly isPrevious = signal(false);
     private readonly refresh = signal(0);
     readonly selectedPlayer = computed<PlayerCard | null>(
         () =>
@@ -62,11 +63,16 @@ export class TopPlayersOvrComponent {
             this.selectedPlayerId.set(null);
             this.failedPhotoIds.set(new Set());
             this.tournamentName.set('');
+            this.isPrevious.set(false);
+            const activeId = this.tournamentId();
 
             const subscription = this.api
-                .getTournamentCards(this.tournamentId())
+                .getTournamentCards(activeId, { previousIfEmpty: true })
                 .subscribe({
-                    next: ({ players, tournamentName }) => {
+                    next: ({ players, tournamentName, tournamentId }) => {
+                        this.isPrevious.set(
+                            tournamentId !== activeId && players.length > 0,
+                        );
                         // Preserve the server's OVR order and tie-breakers.
                         const leaders = players.slice(0, 5);
                         this.players.set(leaders);
@@ -85,6 +91,16 @@ export class TopPlayersOvrComponent {
         });
     }
 
+    private isStacked(): boolean {
+        const layout = this.spotlight?.nativeElement.parentElement;
+        return !!layout && layout.clientWidth < 760;
+    }
+
+    previewPlayer(playerId: number): void {
+        // Scrolling back to the card can move other rows under the pointer.
+        if (!this.isStacked()) this.selectPlayer(playerId);
+    }
+
     selectPlayer(playerId: number, reveal = false): void {
         if (!this.players().some((player) => player.playerId === playerId))
             return;
@@ -93,8 +109,9 @@ export class TopPlayersOvrComponent {
         const panel = this.spotlight?.nativeElement;
         if (
             reveal &&
-            view?.matchMedia('(max-width: 700px)').matches &&
+            view &&
             panel &&
+            this.isStacked() &&
             panel.getBoundingClientRect().top < 0
         ) {
             panel.scrollIntoView({

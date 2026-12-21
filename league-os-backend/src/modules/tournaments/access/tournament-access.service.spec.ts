@@ -67,6 +67,21 @@ describe('TournamentAccessService', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
+  it('allows organizers to export and rejects viewers and revoked memberships', async () => {
+    const download = () =>
+      service.assertAccess(10, { id: 8 }, TournamentAccessAction.EXPORT);
+    memberRepository.findOne.mockResolvedValue({
+      role: TournamentMemberRole.VIEWER,
+    });
+    await expect(download()).rejects.toBeInstanceOf(ForbiddenException);
+    memberRepository.findOne.mockResolvedValue({
+      role: TournamentMemberRole.ORGANIZER,
+    });
+    await expect(download()).resolves.toBeUndefined();
+    communityMembers.findOne.mockResolvedValue(null);
+    await expect(download()).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
   it('limits a viewer to read access', async () => {
     jest.mocked(memberRepository.findOne).mockResolvedValue({
       role: TournamentMemberRole.VIEWER,

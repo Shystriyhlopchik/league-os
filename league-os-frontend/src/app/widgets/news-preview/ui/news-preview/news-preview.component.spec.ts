@@ -57,7 +57,10 @@ describe('Editorial news layout', () => {
                 a.getAttribute('href'),
             ),
         ).toEqual(items.map((item) => '/news/' + item.slug));
-        expect(root.querySelector('.more')?.getAttribute('href')).toBe('/news');
+        expect(
+            root.querySelector('.editorial-heading a')?.getAttribute('href'),
+        ).toBe('/news');
+        expect(root.querySelector('aside .more')).toBeNull();
     });
     it('does not promote a regular article when no lead is marked', () => {
         const { root } = setup([], items.slice(0, 2));
@@ -67,8 +70,89 @@ describe('Editorial news layout', () => {
     it('uses the brand fallback when a cover is missing', () => {
         const { root } = setup(items.slice(0, 1), []);
         expect(root.querySelector('.lead .fallback')).not.toBeNull();
-        expect(root.querySelector('.more')).not.toBeNull();
+        expect(root.querySelector('aside')).toBeNull();
+        expect(root.querySelector('.editorial-heading a')).not.toBeNull();
     });
+    it('pages all ten headlines without moving the lead or fetching the archive', () => {
+        const { root, fixture } = setup(items.slice(0, 1), items.slice(1, 11));
+        const [prev, next] =
+            root.querySelectorAll<HTMLButtonElement>('.pagination button');
+        const titles = () =>
+            Array.from(
+                root.querySelectorAll('.entry span'),
+                (node) => node.textContent,
+            );
+        const first = titles();
+        expect(first.length).toBe(4);
+        expect(prev.disabled).toBeTrue();
+        next.click();
+        fixture.detectChanges();
+        const second = titles();
+        next.click();
+        fixture.detectChanges();
+        expect(next.disabled).toBeTrue();
+        expect([...first, ...second, ...titles()]).toEqual(
+            items.slice(1, 11).map((item) => item.title),
+        );
+        prev.click();
+        fixture.detectChanges();
+        expect(titles()).toEqual(second);
+        expect(root.querySelector('.lead')?.getAttribute('href')).toBe(
+            '/news/article-1',
+        );
+        expect(api.getPage).not.toHaveBeenCalled();
+    });
+
+    it('bounds the excerpt and keeps a ten-item feed beside the lead only on wide screens', () => {
+        const title =
+            'В расписании 4-го тура Дворовой лиги произошли небольшие изменения.';
+        const excerpt =
+            'В предстоящие выходные игроки отправятся на Кубок России по мини-футболу!\n\n'.repeat(
+                20,
+            );
+        const { root } = setup(
+            [{ ...items[0], title, excerpt }],
+            items.slice(1, 11).map((item) => ({ ...item, title })),
+        );
+        const lead = root.querySelector<HTMLElement>('.lead')!;
+        const text = root.querySelector<HTMLElement>('.lead p')!;
+        const feed = root.querySelector<HTMLElement>('aside')!;
+        for (const width of [1296, 940, 382, 297]) {
+            root.style.width = width + 'px';
+            expect(text.scrollHeight).toBeGreaterThan(text.clientHeight);
+            expect(text.clientHeight).toBeLessThanOrEqual(
+                Math.ceil(3 * parseFloat(getComputedStyle(text).lineHeight)),
+            );
+            expect(root.scrollWidth).toBeLessThanOrEqual(width);
+            const main = lead.getBoundingClientRect();
+            const side = feed.getBoundingClientRect();
+            if (width > 900) {
+                expect(side.top).toBeCloseTo(main.top, 0);
+                expect(side.height - main.height).toBeLessThan(100);
+            } else {
+                expect(side.top).toBeGreaterThan(main.bottom);
+            }
+        }
+    });
+    it('balances a short feed against the cover and stacks it on mobile', () => {
+        const { root } = setup(items.slice(0, 1), items.slice(1, 3));
+        const cover = root.querySelector<HTMLElement>('.lead .cover')!;
+        const feed = root.querySelector<HTMLElement>('aside')!;
+        expect(root.querySelector('.pagination')).toBeNull();
+        root.style.width = '1220px';
+        expect(cover.getBoundingClientRect().right).toBeLessThan(
+            feed.getBoundingClientRect().left,
+        );
+        expect(cover.getBoundingClientRect().bottom).toBeCloseTo(
+            feed.getBoundingClientRect().bottom,
+            0,
+        );
+        root.style.width = '375px';
+        expect(cover.getBoundingClientRect().bottom).toBeLessThan(
+            feed.getBoundingClientRect().top,
+        );
+    });
+
     it('handles the empty state', () => {
         expect(setup([], []).root.textContent).toContain('Новостей пока нет');
     });
@@ -80,6 +164,7 @@ describe('Editorial news layout', () => {
         );
         const { fixture, root } = setup([], [], true);
         expect(api.getHomeSelection).not.toHaveBeenCalled();
+        expect(root.querySelector('.editorial-heading')).toBeNull();
         expect(root.querySelectorAll('app-news-card').length).toBe(6);
         for (let i = 0; i < 2; i++) {
             root.querySelector<HTMLButtonElement>('.more')!.click();

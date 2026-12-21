@@ -23,15 +23,29 @@ import { applyCityMapTheme } from './city-map.theme';
         <div
             class="city-map"
             aria-label="Карта Чебоксар"
-            [attr.aria-busy]="!ready()"
+            [attr.aria-busy]="!ready() && !failed()"
             [attr.data-map-ready]="ready()"
             #surface
         ></div>
-        <div class="map-toolbar">
-            <button type="button" (click)="showAll()" [disabled]="!ready()">
-                {{ editable() ? 'Показать точку' : 'Показать все команды' }}
-            </button>
-        </div>
+        @if (ready()) {
+            <div class="map-toolbar">
+                <button type="button" (click)="showAll()">
+                    {{
+                        editable()
+                            ? 'Показать точку'
+                            : points().length
+                              ? 'Показать все команды'
+                              : 'Весь город'
+                    }}
+                </button>
+            </div>
+        } @else if (failed() && !editable()) {
+            <img
+                class="fallback"
+                src="/images/maps/map_cheb_transparent.png"
+                alt="Карта районов Чебоксар"
+            />
+        }
         @if (message()) {
             <div class="map-message" role="status">
                 {{ message() }}
@@ -42,7 +56,7 @@ import { applyCityMapTheme } from './city-map.theme';
                 }
             </div>
         }
-        <p class="map-help">
+        <p class="map-help" [class.pending]="!ready()">
             {{
                 editable()
                     ? 'Нажмите на карту, чтобы выбрать публичную точку. Изменения нужно сохранить.'
@@ -59,8 +73,19 @@ import { applyCityMapTheme } from './city-map.theme';
             border: 1px solid var(--brand-border);
         }
         .city-map {
-            height: 560px;
+            height: var(--city-map-height, 560px);
             width: 100%;
+        }
+        .fallback {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            filter: hue-rotate(70deg) saturate(1.35) brightness(1.3);
+        }
+        .pending {
+            visibility: hidden;
         }
         .map-toolbar {
             position: absolute;
@@ -69,8 +94,9 @@ import { applyCityMapTheme } from './city-map.theme';
             z-index: 2;
         }
         button {
-            font: 600 11px var(--brand-body-font);
-            min-height: 40px;
+            font: 700 12px var(--brand-body-font);
+            min-height: 44px;
+            border-radius: 6px;
             padding: 8px 12px;
             color: var(--brand-concrete);
             background: #151919ed;
@@ -80,9 +106,6 @@ import { applyCityMapTheme } from './city-map.theme';
         button:hover {
             border-color: var(--brand-accent);
         }
-        button:disabled {
-            opacity: 0.5;
-        }
         .map-message {
             position: absolute;
             left: 12px;
@@ -91,6 +114,7 @@ import { applyCityMapTheme } from './city-map.theme';
             z-index: 2;
             background: #151919ed;
             padding: 12px;
+            border-radius: 8px;
             font-size: 12px;
             color: var(--brand-concrete);
             display: flex;
@@ -102,7 +126,7 @@ import { applyCityMapTheme } from './city-map.theme';
             margin: 0;
             padding: 10px 12px;
             min-height: 35px;
-            font-size: 10px;
+            font-size: 12px;
             line-height: 1.6;
             color: var(--brand-muted);
         }
@@ -258,7 +282,7 @@ export class CityMapComponent {
                 if (!this.ready()) {
                     this.failed.set(true);
                     this.message.set(
-                        'Подложка не загрузилась. Список команд доступен ниже.',
+                        'Карта не загрузилась. Попробуйте ещё раз.',
                     );
                 }
             }, 15000);
@@ -266,7 +290,7 @@ export class CityMapComponent {
                 if (this.destroyed) return;
                 applyCityMapTheme(map);
                 clearTimeout(this.timeout);
-                this.lastSelection = this.selectedId();
+                this.lastSelection = this.editable() ? this.selectedId() : null;
                 this.ready.set(true);
                 this.failed.set(false);
                 this.message.set('');
@@ -291,9 +315,7 @@ export class CityMapComponent {
             });
         } catch {
             this.failed.set(true);
-            this.message.set(
-                'Карта недоступна в этом браузере. Команды доступны в списке.',
-            );
+            this.message.set('Не удалось открыть интерактивную карту.');
         } finally {
             this.starting = false;
         }
@@ -310,6 +332,7 @@ export class CityMapComponent {
     }
     showAll() {
         if (!this.map || !this.library) return;
+        this.popup?.remove();
         const points = this.points();
         if (!points.length) {
             this.map.easeTo({

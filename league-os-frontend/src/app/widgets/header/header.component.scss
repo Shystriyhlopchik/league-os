@@ -241,3 +241,53 @@
         padding-top: 104px;
     }
 }
+.header--winter {
+    .header__logo {
+        position: relative;
+    }
+    .header__logo::after,
+    &::after {
+        content: "";
+        position: absolute;
+        pointer-events: none;
+    }
+    .header__logo::after {
+        background: url("/brand/winter/hat.svg") center/contain no-repeat;
+        left: 3%;
+        top: 50%;
+        transform: translateY(-132%);
+        width: 25%;
+        aspect-ratio: 56 / 38;
+    }
+    &::after {
+        inset: auto 0 -7px;
+        height: 24px;
+        z-index: 3;
+        background: url("/brand/winter/lights.svg") center top / 320px 24px repeat-x;
+    }
+}
+@media (max-width: 599px) {
+    .header--winter::after {
+        height: 18px;
+        bottom: -6px;
+        background-size: 240px 18px;
+    }
+}
+@media (max-width: 359px) {
+    .header__action--authorization {
+        width: 44px;
+        padding: 0;
+    }
+    .header__action--authorization span {
+        display: none;
+    }
+    .header__authorization-icon {
+        display: block;
+    }
+}
+@media print {
+    .header--winter::after,
+    .header--winter .header__logo::after {
+        display: none;
+    }
+}

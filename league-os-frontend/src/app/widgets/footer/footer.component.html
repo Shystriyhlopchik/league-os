@@ -1,56 +1,82 @@
-<footer class="footer">
+<footer class="footer" [class.footer--winter]="newYear.enabled()">
     <div class="footer__inner">
-        <div class="footer__top">
+        <a
+            class="footer__logo"
+            routerLink="/"
+            aria-label="Дворовая лига — главная"
+        >
             <img
-                class="footer__logo"
                 src="brand/logos/horizontal_white.svg"
-                alt="Логотип Дворовой лиги"
+                width="176"
+                height="40"
+                alt="Дворовая лига"
             />
-
-            <p class="footer__copyright">©Дворовая лига 2026. Все права защищены.</p>
+        </a>
+        <div class="footer__intro">
+            <p>Наш район. <span>Наша игра.</span></p>
+            Чебоксары
         </div>
+
+        <nav class="footer__competition" aria-labelledby="footer-competition">
+            <h2 id="footer-competition">Соревнования</h2>
+            <a routerLink="/matches">Матчи</a>
+            <a routerLink="/statistics">Таблица</a>
+            <a routerLink="/statistics/players">Статистика</a>
+            <a routerLink="/team">Команды</a>
+            <a routerLink="/players">Игроки</a>
+        </nav>
+
+        <nav class="footer__league" aria-labelledby="footer-league">
+            <h2 id="footer-league">О лиге</h2>
+            <a routerLink="/about/philosophy">Философия</a>
+            <a routerLink="/about/history">История</a>
+            <a routerLink="/regulations">Регламент</a>
+            <a routerLink="/news">Новости</a>
+        </nav>
+
+        <section class="footer__contacts" aria-labelledby="footer-contacts">
+            <h2 id="footer-contacts">Контакты</h2>
+            <a
+                href="https://vk.ru/liga_dvora_cheb"
+                target="_blank"
+                rel="noopener noreferrer"
+            >
+                <img src="images/VK.png" width="24" height="24" alt="" />
+                ВКонтакте
+            </a>
+            <a class="footer__email" href="mailto:fsk_vostok@mail.ru">
+                <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                >
+                    <rect x="2" y="4.5" width="20" height="15" rx="2" />
+                    <path d="m3 6 9 7 9-7" />
+                </svg>
+                <span
+                    >Написать нам <strong>fsk_vostok&#64;mail.ru</strong></span
+                >
+            </a>
+        </section>
 
         <div class="footer__bottom">
-            <div class="footer__social">
-                <h3 class="footer__title">Подписаться</h3>
-                <p class="footer__text">Мы в социальных сетях</p>
-
-                <div class="footer__icons">
-                    <a
-                        class="footer__icon-link"
-                        href="https://vk.ru/liga_dvora_cheb"
-                        aria-label="ВКонтакте"
-                    >
-                        <img src="images/VK.png" alt="vk" />
-                    </a>
-
-<!--                    <a-->
-<!--                        class="footer__icon-link"-->
-<!--                        href="https://t.me/ArmanLiga"-->
-<!--                        aria-label="Telegram"-->
-<!--                    >-->
-<!--                        <img src="images/telegram.png" alt="telegram" />-->
-<!--                    </a>-->
-
-<!--                    <a-->
-<!--                        class="footer__icon-link"-->
-<!--                        href="https://max.ru/join/2pBzTFTbrv1mc6L4flPIxiKCrurt3P3SUVxCU7BeIfc"-->
-<!--                        aria-label="Макс"-->
-<!--                    >-->
-<!--                        <div class="footer__icon-box">-->
-<!--                            <img src="images/Max_logo_black.svg" alt="Max" />-->
-<!--                        </div>-->
-<!--                    </a>-->
-                </div>
-            </div>
-
-            <div class="footer__contacts">
-                <p class="footer__text">Обратная связь:</p>
-
-                <a class="footer__email" href="mailto:fsk_vostok@mail.ru">
-                    fsk_vostok&#64;mail.ru
-                </a>
+            <small>© Дворовая лига {{ year }}. Все права защищены.</small>
+            <div class="footer__developer">
+                Разработка сайта
+                <img
+                    src="brand/logos/arman-horizontal-reverse.svg"
+                    width="116"
+                    height="46"
+                    alt="Студия Арман"
+                />
             </div>
         </div>
+        <button type="button" class="footer__up" (click)="scrollToTop()">
+            Наверх
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M10 18V2m-7 7 7-7 7 7" />
+            </svg>
+        </button>
     </div>
 </footer>

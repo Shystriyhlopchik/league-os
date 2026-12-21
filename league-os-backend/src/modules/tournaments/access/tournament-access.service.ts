@@ -66,6 +66,7 @@ export class TournamentAccessService {
         ? action !== TournamentAccessAction.MANAGE_MEMBERS
         : member?.role === TournamentMemberRole.ORGANIZER
           ? action === TournamentAccessAction.READ ||
+            action === TournamentAccessAction.EXPORT ||
             action === TournamentAccessAction.EDIT
           : member?.role === TournamentMemberRole.VIEWER &&
             action === TournamentAccessAction.READ;

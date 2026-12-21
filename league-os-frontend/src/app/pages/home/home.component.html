@@ -20,28 +20,35 @@
             (error)="markIntroFailed(i)"
         />
     }
-    <div class="league-intro__edition">
-        <span>Чебоксары / Дворовая лига</span><span>Футбол. Свои. Район.</span>
-    </div>
+    @if (newYear.enabled()) {
+        <div class="winter-scene" aria-hidden="true">
+            <span class="winter-scene__snow"></span>
+        </div>
+    }
     <div class="league-intro__copy">
-        <p class="league-intro__eyebrow">Здесь играют свои</p>
+        <p class="league-intro__eyebrow">Чебоксары / Дворовая лига</p>
         <h1 id="league-intro-title">Наш район.<br /><span>Наша игра.</span></h1>
         <p class="league-intro__description">
             После работы. До финального свистка.<br />Футбол, ради которого мы
             собираемся.
         </p>
-        <div class="league-intro__links">
-            <a class="league-intro__primary" routerLink="/matches">На поле</a>
-            <a class="league-intro__secondary" routerLink="/team"
-                >Команды лиги</a
+        <div class="home-actions">
+            <a class="home-actions__primary" routerLink="/matches"
+                >Расписание матчей</a
+            >
+            <a class="home-actions__secondary" routerLink="/statistics"
+                >Турнирная таблица</a
             >
         </div>
     </div>
-    <span class="league-intro__stamp" aria-hidden="true"
-        >Не просто<br />после работы.</span
-    >
+    <span class="league-intro__stamp" aria-hidden="true">
+        @if (newYear.enabled()) {
+            С Новым<br />годом!
+        } @else {
+            Не просто<br />после работы.
+        }
+    </span>
     <div class="league-intro__bottom">
-        <span class="league-intro__motto">Районы разные. Игра одна.</span>
         <div
             class="league-intro__controls"
             role="group"
@@ -96,7 +103,7 @@
                 <div class="yard-line__group">
                     @for (phrase of [0, 1, 2]; track phrase) {
                         <span class="yard-line__phrase"
-                            >Играем за своих
+                            >{{ newYear.enabled() ? 'С Новым годом!' : 'Играем за своих' }}
                             <span class="yard-line__separator">·</span> Дворовая
                             лига <span class="yard-line__separator">·</span> Наш
                             район. Наша игра.
@@ -122,27 +129,14 @@
 </div>
 
 <section class="home-matches" aria-labelledby="home-matches-title">
-    <header class="editorial-heading">
-        <div>
-            <p>Матчи действующих турниров сообщества</p>
-            <h2 id="home-matches-title">
-                Игра решает<span aria-hidden="true">.</span>
-            </h2>
-        </div>
-        <a routerLink="/matches">Все матчи</a>
-    </header>
     <app-matches-slider />
 </section>
 
 <div class="home__body">
     <div class="home__section">
-        <!--        <app-advertising-banner />-->
-        <header class="editorial-heading">
-            <div>
-                <p>На поле и за его пределами</p>
-                <h2>Жизнь лиги<span aria-hidden="true">.</span></h2>
-            </div>
-        </header>
+        @if (activeTournament(); as tournament) {
+            <app-home-statistics [tournamentId]="tournament.id" />
+        }
         <app-news-preview />
         <section class="yard-story" aria-labelledby="yard-story-title">
             <figure>
@@ -160,46 +154,20 @@
                 <h2 id="yard-story-title">
                     Здесь знают<br />твоё имя.<br /><span>И твой номер.</span>
                 </h2>
-                <p>
-                    Не зрители. Свои люди.<br />Не просто команды. Свой район.
-                </p>
-                <a routerLink="/team">Знакомься с командами</a>
+                <div class="home-actions">
+                    <a class="home-actions__primary" routerLink="/team"
+                        >Команды лиги</a
+                    >
+                    <a class="home-actions__secondary" routerLink="/players"
+                        >Найти игрока</a
+                    >
+                </div>
             </div>
         </section>
         <app-yandex-ad />
         @if (activeTournament(); as tournament) {
             <app-top-players-ovr [tournamentId]="tournament.id" />
         }
-        <div class="home__static-header">
-            <h2>Статистика</h2>
-            @if (groups().length) {
-                <app-select
-                    [size]="'large'"
-                    [options]="groups()"
-                    [placeholder]="''"
-                    [value]="selectedGroupId()"
-                    (valueChange)="selectedGroupId.set($event)"
-                />
-            }
-        </div>
-        <div class="home__statistics">
-            @if (activeTournament(); as tournament) {
-                <app-stats-summary
-                    [tournamentId]="tournament.id"
-                    [groupId]="selectedGroupId()"
-                    [title]="statsTitle()"
-                />
-                <app-statistics-preview
-                    [tournamentId]="tournament.id"
-                    [groupId]="selectedGroupId()"
-                />
-                <app-player-leaders-list
-                    [tournamentId]="tournament.id"
-                    [groupId]="selectedGroupId()"
-                    [metrics]="playerLeaderMetrics"
-                />
-            }
-        </div>
         <app-videos />
         <app-teams-map />
         <app-sponsors />

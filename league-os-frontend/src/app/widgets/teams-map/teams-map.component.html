@@ -3,208 +3,235 @@
     aria-labelledby="teams-map-title"
     [attr.aria-busy]="loading()"
 >
-    <header class="teams-map__header">
-        <div>
-            <p class="eyebrow">Футбольная карта Чебоксар</p>
-            <h2 id="teams-map-title">
-                Районы разные.<br />Игра <span>одна.</span>
-            </h2>
-        </div>
+    <header>
+        <p class="eyebrow">Футбольная карта Чебоксар</p>
+        <h2 id="teams-map-title">Районы разные. <span>Игра одна.</span></h2>
         <a routerLink="/team">Все команды</a>
     </header>
-    <div class="map-filters">
-        <label
-            >Найти своих<input
-                type="search"
-                placeholder="Команда или район"
-                [ngModel]="query()"
-                (ngModelChange)="query.set($event)"
-        /></label>
-        <label
-            >Район<select
-                [ngModel]="district()"
-                (ngModelChange)="district.set($event)"
-            >
-                <option value="">Все районы</option>
-                @for (d of districts(); track d) {
-                    <option [value]="d">{{ d }}</option>
-                }
-            </select></label
-        >
-        <p role="status">
-            {{ filtered().length }} команд · {{ points().length }} на карте
-        </p>
-        <button type="button" class="reset" (click)="reset()">
-            Сбросить фильтры
-        </button>
-    </div>
-    @if (failed()) {
-        <p class="state" role="alert">
+    @if (loading()) {
+        <p class="state" role="status">Загружаем команды…</p>
+    } @else if (failed()) {
+        <div class="state" role="alert">
             Не удалось загрузить команды.
             <button type="button" (click)="load()">Повторить</button>
-        </p>
-    }
-    <div class="teams-map__layout">
-        <div class="explorer">
-            <app-city-map
-                [points]="points()"
-                [selectedId]="selectedTeamId()"
-                (selected)="selectTeam($event)"
-            />
-            @if (!loading() && !points().length) {
-                <p class="hint">
-                    Для выбранных команд пока нет подтверждённых отметок. Они
-                    доступны в списке ниже — координаты добавляет администратор
-                    сообщества.
-                </p>
-            }
-            <div class="team-list" role="group" aria-label="Команды на карте">
-                @for (team of filtered(); track team.id) {
-                    <button
-                        type="button"
-                        class="team-choice"
-                        [class.active]="selectedTeamId() === team.id"
-                        [attr.aria-pressed]="selectedTeamId() === team.id"
-                        (click)="selectTeam(team.id)"
-                    >
-                        @if (team.logoUrl && !failedLogos().has(team.id)) {
-                            <img
-                                [src]="team.logoUrl"
-                                alt=""
-                                loading="lazy"
-                                (error)="markLogoFailed(team.id)"
-                            />
-                        } @else {
-                            <span class="initials" aria-hidden="true">{{
-                                team.name.slice(0, 2)
-                            }}</span>
-                        }
-                        <span
-                            ><strong>{{ team.name }}</strong
-                            ><small>{{
-                                team.location?.district ||
-                                    "Местоположение уточняется"
-                            }}</small></span
-                        >
-                    </button>
-                } @empty {
-                    @if (!loading() && !failed()) {
-                        <p class="hint">По этому запросу команды не найдены.</p>
-                    }
-                }
-            </div>
         </div>
-        <aside class="team-detail" aria-live="polite">
-            @if (selectedTeam(); as team) {
-                @if (team.location?.photoUrl && !failedPhotos().has(team.id)) {
+    } @else if (!teams().length) {
+        <p class="state">Команд в лиге пока нет.</p>
+    } @else {
+        <div class="layout">
+            @if (points().length || interactive()) {
+                <app-city-map
+                    [points]="points()"
+                    [selectedId]="selectedTeamId()"
+                    (selected)="selectTeam($event)"
+                />
+            } @else {
+                <div class="preview">
                     <img
-                        class="team-photo"
-                        [src]="team.location!.photoUrl!"
-                        [alt]="'Команда ' + team.name"
-                        (error)="markPhotoFailed(team.id)"
+                        src="/images/maps/map_cheb_transparent.png"
+                        width="1672"
+                        height="941"
+                        loading="lazy"
+                        alt="Карта районов Чебоксар"
                     />
+                    <div class="caption">
+                        <p>У команд пока нет отметок на карте.</p>
+                        <button type="button" (click)="interactive.set(true)">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path
+                                    d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"
+                                />
+                            </svg>
+                            Открыть карту
+                        </button>
+                    </div>
+                </div>
+            }
+            <div class="panel" (keydown.escape)="closeTeam()">
+                @if (selectedTeam(); as team) {
+                    <aside class="team-detail" aria-label="О команде">
+                        <div class="bar">
+                            <button
+                                type="button"
+                                class="back"
+                                (click)="closeTeam()"
+                            >
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M20 12H4m7-7-7 7 7 7" />
+                                </svg>
+                                К списку команд
+                            </button>
+                        </div>
+                        <div class="content" aria-live="polite">
+                            @if (
+                                team.location?.photoUrl &&
+                                !failedPhotos().has(team.id)
+                            ) {
+                                <img
+                                    class="team-photo"
+                                    [src]="team.location!.photoUrl!"
+                                    [alt]="'Команда ' + team.name"
+                                    (error)="markPhotoFailed(team.id)"
+                                />
+                            }
+                            <div class="identity">
+                                <app-statistics-image
+                                    [url]="team.logoUrl"
+                                    [name]="team.name"
+                                />
+                                <div>
+                                    <h3>{{ team.name }}</h3>
+                                    @if (team.city || team.foundedYear) {
+                                        <small
+                                            >{{ team.city }}
+                                            @if (
+                                                team.city && team.foundedYear
+                                            ) {
+                                                ·
+                                            }
+                                            @if (team.foundedYear) {
+                                                с {{ team.foundedYear }} года
+                                            }
+                                        </small>
+                                    }
+                                </div>
+                            </div>
+                            @if (team.location; as location) {
+                                <div class="detail-block">
+                                    <p class="eyebrow">
+                                        {{
+                                            location.kind === 'training'
+                                                ? 'Место тренировок'
+                                                : 'Территория команды'
+                                        }}
+                                    </p>
+                                    <strong class="district">{{
+                                        location.district
+                                    }}</strong>
+                                    <p>{{ location.label }}</p>
+                                </div>
+                            } @else {
+                                <p class="hint">
+                                    Территория команды пока не подтверждена.
+                                </p>
+                            }
+                            @if (detailsLoading()) {
+                                <p class="hint" role="status">
+                                    Загружаем данные команды…
+                                </p>
+                            } @else if (detailsFailed()) {
+                                <p class="hint" role="status">
+                                    Не удалось загрузить турниры и ближайший
+                                    матч.
+                                    <button
+                                        type="button"
+                                        (click)="selectTeam(team.id)"
+                                    >
+                                        Повторить
+                                    </button>
+                                </p>
+                            } @else if (overview()) {
+                                @if (activeTournaments().length) {
+                                    <div class="detail-block">
+                                        <p class="eyebrow">
+                                            Действующие турниры
+                                        </p>
+                                        @for (
+                                            t of activeTournaments();
+                                            track t.id
+                                        ) {
+                                            <p>{{ t.name }}</p>
+                                        }
+                                    </div>
+                                }
+                                <div class="detail-block">
+                                    <p class="eyebrow">Ближайший матч</p>
+                                    @if (nextMatch(); as match) {
+                                        <strong
+                                            >{{ match.homeTeam?.name }} —
+                                            {{ match.awayTeam?.name }}</strong
+                                        >
+                                        <p class="hint">
+                                            {{
+                                                match.matchDatetime + '+03:00'
+                                                    | date
+                                                        : 'dd.MM.yyyy HH:mm'
+                                                        : '+0300'
+                                            }}
+                                            (МСК)
+                                            @if (match.venue) {
+                                                · {{ match.venue }}
+                                            }
+                                        </p>
+                                    } @else {
+                                        <p>Матч пока не назначен.</p>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <a
+                            class="team-link"
+                            [routerLink]="['/team', team.id]"
+                            [queryParams]="{
+                                communityId: data()?.community?.id,
+                            }"
+                            >Страница команды</a
+                        >
+                    </aside>
                 } @else {
-                    <div class="team-emblem">
-                        @if (team.logoUrl && !failedLogos().has(team.id)) {
-                            <img
-                                [src]="team.logoUrl"
-                                [alt]="'Эмблема ' + team.name"
-                                (error)="markLogoFailed(team.id)"
-                            />
-                        } @else {
-                            <span>{{ team.name.slice(0, 2) }}</span>
+                    <div class="bar">
+                        <h3>
+                            Команды лиги <span>{{ teams().length }}</span>
+                        </h3>
+                        @if (points().length) {
+                            <small>На карте {{ points().length }}</small>
+                        }
+                    </div>
+                    <div
+                        class="team-list"
+                        role="group"
+                        aria-label="Команды лиги"
+                    >
+                        @for (team of teams(); track team.id) {
+                            <button
+                                type="button"
+                                class="team-choice"
+                                [attr.data-team-id]="team.id"
+                                (click)="selectTeam(team.id)"
+                            >
+                                <app-statistics-image
+                                    [url]="team.logoUrl"
+                                    [name]="team.name"
+                                />
+                                <span>
+                                    <strong>{{ team.name }}</strong>
+                                    @if (team.location; as location) {
+                                        <small>{{ location.district }}</small>
+                                    } @else if (team.city) {
+                                        <small>{{ team.city }}</small>
+                                    }
+                                </span>
+                                @if (team.location) {
+                                    <svg
+                                        class="pin"
+                                        viewBox="0 0 24 24"
+                                        role="img"
+                                        aria-label="Есть на карте"
+                                    >
+                                        <path
+                                            d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"
+                                        />
+                                        <circle cx="12" cy="10" r="3" />
+                                    </svg>
+                                }
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="m9 6 6 6-6 6" />
+                                </svg>
+                            </button>
                         }
                     </div>
                 }
-                <div class="identity">
-                    <p class="eyebrow">Своя команда</p>
-                    <h3>{{ team.name }}</h3>
-                    @if (team.location; as location) {
-                        <p class="territory">{{ location.district }}</p>
-                        <p>{{ location.label }}</p>
-                        <span class="location-kind">{{
-                            location.kind === "training"
-                                ? "Место тренировок"
-                                : "Территория команды"
-                        }}</span>
-                    } @else {
-                        <p class="hint">
-                            Территория команды пока не подтверждена. На карте
-                            нет предположительной отметки.
-                        </p>
-                    }
-                    @if (detailsLoading()) {
-                        <p class="hint" role="status">
-                            Загружаем данные команды…
-                        </p>
-                    } @else if (detailsFailed()) {
-                        <p class="hint" role="status">
-                            Не удалось загрузить турниры и ближайший матч.
-                            <button
-                                type="button"
-                                class="reset"
-                                (click)="selectTeam(team.id)"
-                            >
-                                Повторить
-                            </button>
-                        </p>
-                    } @else if (overview()) {
-                        <div class="detail-block">
-                            <span class="eyebrow">Действующие турниры</span>
-                            @for (t of activeTournaments(); track t.id) {
-                                <p>{{ t.name }}</p>
-                            } @empty {
-                                <p class="hint">
-                                    Участие в действующих турнирах не указано.
-                                </p>
-                            }
-                        </div>
-                        <div class="detail-block">
-                            <span class="eyebrow">Ближайший матч</span>
-                            @if (nextMatch(); as match) {
-                                <p>
-                                    {{ match.homeTeam?.name }} —
-                                    {{ match.awayTeam?.name }}
-                                </p>
-                                <p class="hint">
-                                    {{
-                                        match.matchDatetime + "+03:00"
-                                            | date: "dd.MM.yyyy HH:mm" : "+0300"
-                                    }}
-                                    (МСК)
-                                    @if (match.venue) {
-                                        · {{ match.venue }}
-                                    }
-                                </p>
-                            } @else {
-                                <p class="hint">
-                                    Предстоящий матч пока не назначен.
-                                </p>
-                            }
-                        </div>
-                    }
-                    <a
-                        class="team-link"
-                        [routerLink]="['/team', team.id]"
-                        [queryParams]="{ communityId: data()?.community?.id }"
-                        >Страница команды</a
-                    >
-                </div>
-            } @else {
-                <div class="empty-detail">
-                    <p class="eyebrow">Здесь играют свои</p>
-                    <h3>Найди свою<br />команду.</h3>
-                    <p>
-                        Выберите эмблему на карте или команду в списке. Узнайте,
-                        какой район она представляет и когда играет.
-                    </p>
-                    <p class="hint">
-                        На карте — только подтверждённые публичные точки.
-                        Территория команды не обязательно является домашней
-                        площадкой.
-                    </p>
-                </div>
-            }
-        </aside>
-    </div>
+            </div>
+        </div>
+    }
 </section>

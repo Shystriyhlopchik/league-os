@@ -7,6 +7,7 @@ const paths: Record<string, string> = {
     close: 'M6 6l12 12M6 18 18 6',
     settings:
         'M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM18 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+    download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
     calendar:
         'M7 3v4m10-4v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM8 14h.1m4 0h.1m4 0h.1M8 17.5h.1m4 0h.1',
     clipboard: 'M9 5H6Q4 5 4 7v13q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-3M9 3h6v4H9ZM8 14l3 3 5-6',

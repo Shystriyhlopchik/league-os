@@ -6,25 +6,23 @@ import {
     DestroyRef,
     inject,
     signal,
-    viewChild,
+    afterNextRender,
+    ElementRef,
+    Injector,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import {
-    MapTeam,
-    TeamMapApi,
-    TeamMapView,
-} from '../../entities/team/api/team-map.api';
+import { TeamMapApi, TeamMapView } from '../../entities/team/api/team-map.api';
 import {
     TeamOverview,
     TeamPublicApi,
 } from '../../entities/team/api/team-public.api';
+import { StatisticsImageComponent } from '../../shared/ui/statistics-image.component';
 import { CityMapComponent } from '../../shared/ui/city-map/city-map.component';
 
 @Component({
     selector: 'app-teams-map',
-    imports: [RouterLink, FormsModule, DatePipe, CityMapComponent],
+    imports: [RouterLink, DatePipe, CityMapComponent, StatisticsImageComponent],
     templateUrl: './teams-map.component.html',
     styleUrl: './teams-map.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,43 +32,24 @@ export class TeamsMapComponent {
     private readonly publicTeams = inject(TeamPublicApi);
     private destroyed = false;
     private request = 0;
-    readonly map = viewChild(CityMapComponent);
+    private readonly injector = inject(Injector);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    readonly interactive = signal(false);
     readonly data = signal<TeamMapView | null>(null);
     readonly loading = signal(true);
     readonly failed = signal(false);
-    readonly query = signal('');
-    readonly district = signal('');
     readonly selectedTeamId = signal<number | null>(null);
     readonly overview = signal<TeamOverview | null>(null);
     readonly detailsLoading = signal(false);
     readonly detailsFailed = signal(false);
-    readonly failedLogos = signal<Set<number>>(new Set());
     readonly failedPhotos = signal<Set<number>>(new Set());
-    readonly teams = computed(() => this.data()?.teams ?? []);
-    readonly districts = computed(() =>
-        [
-            ...new Set(
-                this.teams()
-                    .map((t) => t.location?.district)
-                    .filter((d): d is string => !!d),
-            ),
-        ].sort((a, b) => a.localeCompare(b, 'ru')),
+    readonly teams = computed(() =>
+        [...(this.data()?.teams ?? [])].sort((a, b) =>
+            a.name.localeCompare(b.name, 'ru'),
+        ),
     );
-    readonly filtered = computed(() => {
-        const q = this.query().trim().toLocaleLowerCase('ru');
-        return this.teams().filter(
-            (t) =>
-                (!this.district() ||
-                    t.location?.district === this.district()) &&
-                (!q ||
-                    [t.name, t.city, t.location?.district, t.location?.label]
-                        .join(' ')
-                        .toLocaleLowerCase('ru')
-                        .includes(q)),
-        );
-    });
     readonly points = computed(() =>
-        this.filtered().flatMap((team) =>
+        this.teams().flatMap((team) =>
             team.location
                 ? [
                       {
@@ -131,7 +110,9 @@ export class TeamsMapComponent {
     async selectTeam(id: number) {
         const team = this.teams().find((t) => t.id === id);
         if (!team) return;
+        const opening = this.selectedTeamId() === null;
         this.selectedTeamId.set(id);
+        if (opening) this.focusAfterRender('.back');
         this.overview.set(null);
         this.detailsLoading.set(true);
         this.detailsFailed.set(false);
@@ -150,13 +131,32 @@ export class TeamsMapComponent {
                 this.detailsLoading.set(false);
         }
     }
-    reset() {
-        this.query.set('');
-        this.district.set('');
-        this.map()?.showAll();
+    closeTeam() {
+        const id = this.selectedTeamId();
+        if (id === null) return;
+        this.request++;
+        this.selectedTeamId.set(null);
+        this.overview.set(null);
+        this.detailsLoading.set(false);
+        this.detailsFailed.set(false);
+        this.focusAfterRender(`[data-team-id="${id}"]`);
     }
-    markLogoFailed(id: number) {
-        this.failedLogos.update((ids) => new Set([...ids, id]));
+    private focusAfterRender(selector: string) {
+        afterNextRender(
+            () => {
+                const target =
+                    this.host.nativeElement.querySelector<HTMLElement>(
+                        selector,
+                    );
+                target?.focus({ preventScroll: true });
+                const visibleArea = target?.closest('.team-detail') ?? target;
+                visibleArea?.scrollIntoView({
+                    block: 'nearest',
+                    behavior: 'instant',
+                });
+            },
+            { injector: this.injector },
+        );
     }
     markPhotoFailed(id: number) {
         this.failedPhotos.update((ids) => new Set([...ids, id]));

@@ -11,12 +11,15 @@ export class PlayerLeadersApi {
     getLeaderboards(
         tournamentId: number,
         groupId?: number,
+        limit?: number,
     ): Observable<TournamentPlayerLeadersResponse> {
         return this.http.get<TournamentPlayerLeadersResponse>(
             `${environment.apiUrl}/tournaments/${tournamentId}/player-leaders`,
             {
-                params:
-                    groupId === undefined ? {} : { groupId: String(groupId) },
+                params: {
+                    ...(groupId === undefined ? {} : { groupId }),
+                    ...(limit === undefined ? {} : { limit }),
+                },
             },
         );
     }

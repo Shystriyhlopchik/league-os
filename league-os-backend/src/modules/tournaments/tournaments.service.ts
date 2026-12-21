@@ -10,6 +10,7 @@ import { BaseCrudService } from '../../common/base/base-crud.service';
 import { MatchEventEntity } from '../match-events/entities/match-event.entity';
 import { MatchEventType } from '../match-events/enums/match-event-type.enum';
 import { MatchEntity } from '../matches/entities/match.entity';
+import { signedMatchResults } from '../matches/helper/signed-match-results';
 import { MatchStatus } from '../matches/enums/match-status.enum';
 import { MatchRoundType } from '../matches/enums/match-round-type.enum';
 import { TournamentStatsSummaryDto } from './dto/tournament-stats-summary.dto';
@@ -36,7 +37,7 @@ interface PlayerLeaderboardAccumulator {
   assists: number;
   yellowCards: number;
   redCards: number;
-  goalMatchIds: Set<number>;
+  matchIds: Set<number>;
 }
 
 @Injectable()
@@ -306,6 +307,83 @@ export class TournamentsService extends BaseCrudService<TournamentEntity> {
     };
   }
 
+  // Include completed editions across seasons, scoped to the same competition.
+  async getStatisticsEditions(tournamentId: number) {
+    const target = await this.tournamentsRepository.findOne({
+      where: { id: tournamentId, isActive: true },
+      relations: { season: true },
+    });
+    if (
+      !target ||
+      target.lifecycleStatus === 'draft' ||
+      target.status === 'cancelled'
+    )
+      throw new NotFoundException('Tournament not found');
+
+    const tournaments = await this.tournamentsRepository
+      .createQueryBuilder('t')
+      .innerJoin('t.season', 'season')
+      .select(['t.id', 't.name', 't.status', 't.lifecycleStatus'])
+      .where('season.competitionId = :competitionId', {
+        competitionId: target.season.competitionId,
+      })
+      .andWhere(
+        't.isActive = true AND (t.lifecycleStatus IS NULL OR t.lifecycleStatus <> :draft)',
+        { draft: 'draft' },
+      )
+      .andWhere('t.status <> :cancelled', { cancelled: 'cancelled' })
+      .andWhere(
+        '(t.id = :tournamentId OR t.status = :finished OR t.lifecycleStatus = :completed)',
+        {
+          tournamentId,
+          finished: 'finished',
+          completed: 'completed',
+        },
+      )
+      .orderBy('COALESCE("t"."endDate", "t"."startDate")', 'DESC', 'NULLS LAST')
+      .addOrderBy('t.id', 'DESC')
+      .getMany();
+
+    const finished = await this.matchesRepository.find({
+      where: {
+        tournamentId: In(tournaments.map((t) => t.id)),
+        status: MatchStatus.FINISHED,
+      },
+      select: {
+        id: true,
+        tournamentId: true,
+        status: true,
+        homeScore: true,
+        awayScore: true,
+      },
+    });
+    const official = await signedMatchResults(
+      this.matchesRepository.manager,
+      finished,
+    );
+    const editions = new Map(
+      tournaments.map((t) => [
+        t.id,
+        {
+          id: t.id,
+          name: t.name,
+          finished:
+            t.status === 'finished' || t.lifecycleStatus === 'completed',
+          played: 0,
+          goals: 0,
+        },
+      ]),
+    );
+    for (const match of official) {
+      const edition = editions.get(match.tournamentId)!;
+      edition.played++;
+      edition.goals += match.homeScore + match.awayScore;
+    }
+    return [...editions.values()].filter(
+      (t) => t.id === tournamentId || t.played > 0,
+    );
+  }
+
   async getStatsSummary(
     tournamentId: number,
     groupId?: number,
@@ -442,11 +520,14 @@ export class TournamentsService extends BaseCrudService<TournamentEntity> {
   async getPlayerLeaders(
     tournamentId: number,
     groupId?: number,
+    limit = 3,
   ): Promise<TournamentPlayerLeadersDto> {
     if (groupId !== undefined && groupId < 1) {
       throw new BadRequestException('groupId must be a positive integer');
     }
 
+    if (limit < 1 || limit > 10)
+      throw new BadRequestException('limit must be between 1 and 10');
     const tournamentExists = await this.tournamentsRepository.existsBy({
       id: tournamentId,
     });
@@ -460,9 +541,13 @@ export class TournamentsService extends BaseCrudService<TournamentEntity> {
         status: MatchStatus.FINISHED,
         ...(groupId ? { groupId } : {}),
       },
-      select: { id: true },
+      select: { id: true, status: true },
     });
-    const matchIds = matches.map((match) => match.id);
+    const official = await signedMatchResults(
+      this.matchesRepository.manager,
+      matches,
+    );
+    const matchIds = official.map((match) => match.id);
 
     if (matchIds.length === 0) {
       return this.emptyPlayerLeaders(tournamentId, groupId);
@@ -510,7 +595,7 @@ export class TournamentsService extends BaseCrudService<TournamentEntity> {
           event.team,
         );
         accumulator.goals += event.goalValue;
-        accumulator.goalMatchIds.add(event.matchId);
+        accumulator.matchIds.add(event.matchId);
       }
 
       if (event.assistPlayer && goalEventTypes.has(event.eventType)) {
@@ -520,6 +605,7 @@ export class TournamentsService extends BaseCrudService<TournamentEntity> {
           event.team,
         );
         accumulator.assists += 1;
+        accumulator.matchIds.add(event.matchId);
       }
 
       if (event.player && yellowCardEventTypes.has(event.eventType)) {
@@ -540,29 +626,27 @@ export class TournamentsService extends BaseCrudService<TournamentEntity> {
     }
 
     const values = [...accumulators.values()];
-    const goalsPerGame = (item: PlayerLeaderboardAccumulator): number => {
-      const playedMatchIds = new Set([
-        ...(appearances.get(item.player.id) ?? []),
-        ...item.goalMatchIds,
-      ]);
-      return playedMatchIds.size
-        ? Number((item.goals / playedMatchIds.size).toFixed(2))
+    for (const item of values) {
+      for (const id of appearances.get(item.player.id) ?? [])
+        item.matchIds.add(id);
+    }
+    const goalsPerGame = (item: PlayerLeaderboardAccumulator) =>
+      item.matchIds.size
+        ? Number((item.goals / item.matchIds.size).toFixed(2))
         : 0;
-    };
+    const rank = (value: (item: PlayerLeaderboardAccumulator) => number) =>
+      this.buildLeaderboard(values, value, limit);
 
     return {
       tournamentId,
       ...(groupId ? { groupId } : {}),
       leaderboards: {
-        goals: this.buildLeaderboard(values, (item) => item.goals),
-        assists: this.buildLeaderboard(values, (item) => item.assists),
-        yellowCards: this.buildLeaderboard(values, (item) => item.yellowCards),
-        redCards: this.buildLeaderboard(values, (item) => item.redCards),
-        goalContributions: this.buildLeaderboard(
-          values,
-          (item) => item.goals + item.assists,
-        ),
-        goalsPerGame: this.buildLeaderboard(values, goalsPerGame),
+        goals: rank((item) => item.goals),
+        assists: rank((item) => item.assists),
+        yellowCards: rank((item) => item.yellowCards),
+        redCards: rank((item) => item.redCards),
+        goalContributions: rank((item) => item.goals + item.assists),
+        goalsPerGame: rank(goalsPerGame),
       },
     };
   }
@@ -590,7 +674,7 @@ export class TournamentsService extends BaseCrudService<TournamentEntity> {
       assists: 0,
       yellowCards: 0,
       redCards: 0,
-      goalMatchIds: new Set<number>(),
+      matchIds: new Set<number>(),
     };
     accumulators.set(player.id, accumulator);
     return accumulator;
@@ -609,6 +693,7 @@ export class TournamentsService extends BaseCrudService<TournamentEntity> {
   private buildLeaderboard(
     items: PlayerLeaderboardAccumulator[],
     getValue: (item: PlayerLeaderboardAccumulator) => number,
+    limit: number,
   ): PlayerLeaderboardEntryDto[] {
     return items
       .map((item) => ({ item, value: getValue(item) }))
@@ -619,10 +704,13 @@ export class TournamentsService extends BaseCrudService<TournamentEntity> {
           left.item.player.name.localeCompare(right.item.player.name, 'ru') ||
           left.item.player.id - right.item.player.id,
       )
-      .slice(0, 3)
+      .slice(0, limit)
       .map(({ item, value }, index) => ({
         position: index + 1,
         value,
+        matches: item.matchIds.size,
+        goals: item.goals,
+        assists: item.assists,
         player: item.player,
         team: item.team,
       }));

@@ -1,0 +1,443 @@
+<section aria-labelledby="home-statistics-title">
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+        <defs>
+            <symbol id="home-stat-pitch" viewBox="0 0 32 32">
+                <rect x="2" y="6" width="28" height="20" rx="2" />
+                <path d="M16 6v20M2 12h5v8H2m28-8h-5v8h5" />
+                <circle cx="16" cy="16" r="4" />
+            </symbol>
+            <symbol id="home-stat-ball" viewBox="0 0 32 32">
+                <circle cx="16" cy="16" r="13" />
+                <path
+                    d="m16 10 5.7 4.1-2.2 6.7h-7l-2.2-6.7zM16 10V6l-4-2m4 2 4-2m1.7 10.1 4.8-1.6.4-3m-.4 3 2.4 3m-9.4 5.3 2.7 4.1 3-.1m-3 .1-1 3m-8.7-7.1-2.7 4.1-3-.1m3 .1 1 3m-.5-13.8-4.8-1.6-.4-3m.4 3-2.4 3"
+                />
+            </symbol>
+            <symbol id="home-stat-aim" viewBox="0 0 32 32">
+                <path
+                    d="M27.8 14a12 12 0 1 1-10-10m4.9 11a7 7 0 1 1-6-6M16 16l8-8m-3 3 1-6 5-3v4h4l-4 5z"
+                />
+            </symbol>
+            <symbol id="home-stat-cup" viewBox="0 0 32 32">
+                <path
+                    d="M8 4h16v6q0 10-8 11-8-1-8-11zM8 7H3q0 9 7 9m14-9h5q0 9-7 9m-6 5v5m-6 2h12"
+                />
+                <path
+                    d="m16 7 1.3 2.6 3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4z"
+                    fill="currentColor"
+                    stroke="none"
+                />
+            </symbol>
+        </defs>
+    </svg>
+    <header>
+        <div>
+            <p class="eyebrow">
+                @if (selected(); as edition) {
+                    {{
+                        edition.id !== tournamentId()
+                            ? 'Прошлый турнир'
+                            : edition.finished
+                              ? 'Завершённый турнир'
+                              : 'Текущий турнир'
+                    }}
+                    @if (editions().length === 1) {
+                        · {{ edition.name }}
+                    }
+                } @else {
+                    Дворовая лига
+                }
+            </p>
+            <h2 id="home-statistics-title">Статистика<span>.</span></h2>
+        </div>
+        @if (editions().length > 1) {
+            <label class="edition">
+                <select
+                    #season
+                    aria-label="Турнир для статистики"
+                    (change)="choose(season.value)"
+                >
+                    @for (item of editions(); track item.id) {
+                        <option
+                            [value]="item.id"
+                            [selected]="item.id === selected()?.id"
+                        >
+                            {{ item.name }}
+                        </option>
+                    }
+                </select>
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="m3 6 5 5 5-5" />
+                </svg>
+            </label>
+        }
+    </header>
+    @let stats = selected();
+    @let currentTable = table();
+    @if (loading()) {
+        <p class="state" role="status">Загружаем статистику…</p>
+    } @else if (failed()) {
+        <div class="state" role="alert">
+            Не удалось загрузить статистику.
+            <button (click)="retry()">Повторить</button>
+        </div>
+    } @else if (stats) {
+        @if (!stats.played) {
+            <div class="state" role="status">
+                <h3>Пока нет результатов</h3>
+                <p>
+                    Таблица и лидеры появятся после первого подтверждённого
+                    матча.
+                </p>
+                @if (previous(); as past) {
+                    <button (click)="selected.set(past)">
+                        К итогам прошлого турнира
+                    </button>
+                } @else {
+                    <a routerLink="/matches">Расписание матчей</a>
+                }
+            </div>
+        } @else {
+            <div class="summary" aria-label="Итоги турнира">
+                <div>
+                    <svg aria-hidden="true">
+                        <use href="#home-stat-pitch" />
+                    </svg>
+                    <div>
+                        <b>{{ stats.played }}</b
+                        ><small>Матчи</small>
+                    </div>
+                </div>
+                <div>
+                    <svg aria-hidden="true"><use href="#home-stat-ball" /></svg>
+                    <div>
+                        <b>{{ stats.goals }}</b
+                        ><small>Голы</small>
+                    </div>
+                </div>
+                <div>
+                    <svg aria-hidden="true"><use href="#home-stat-aim" /></svg>
+                    <div>
+                        <b>{{ average() }}</b
+                        ><small>Голов за матч</small>
+                    </div>
+                </div>
+                <div class="winner">
+                    <svg aria-hidden="true"><use href="#home-stat-cup" /></svg>
+                    <div>
+                        @if (champion(); as team) {
+                            <a [routerLink]="['/team', team.id]">{{
+                                team.name
+                            }}</a>
+                        } @else {
+                            <b>—</b>
+                        }
+                        <small>Чемпион</small>
+                    </div>
+                </div>
+            </div>
+            <div class="split">
+                <section aria-labelledby="home-standings">
+                    <div class="top">
+                        <h3 id="home-standings">
+                            {{ inPlayoff() ? 'Плей-офф' : 'Таблица' }}
+                        </h3>
+                        @if (!inPlayoff() && tables().length > 1) {
+                            @if (tables().length <= 4 && compactGroups()) {
+                                <div class="groups">
+                                    Группа
+                                    <div
+                                        role="group"
+                                        aria-label="Группа турнира"
+                                        class="segments"
+                                    >
+                                        @for (group of tables(); track $index) {
+                                            <button
+                                                [attr.aria-pressed]="
+                                                    tableIndex() === $index
+                                                "
+                                                [attr.aria-label]="group.label"
+                                                (click)="tableIndex.set($index)"
+                                            >
+                                                {{ group.short }}
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            } @else {
+                                <select
+                                    #groupPicker
+                                    aria-label="Этап или группа"
+                                    (change)="
+                                        tableIndex.set(+groupPicker.value)
+                                    "
+                                >
+                                    @for (group of tables(); track $index) {
+                                        <option
+                                            [value]="$index"
+                                            [selected]="$index === tableIndex()"
+                                        >
+                                            {{ group.label }}
+                                        </option>
+                                    }
+                                </select>
+                            }
+                        }
+                    </div>
+                    @if (!view()) {
+                        <div class="state" role="alert">
+                            Не удалось загрузить таблицу.
+                            <button (click)="retry()">Повторить</button>
+                        </div>
+                    } @else if (inPlayoff()) {
+                        @for (round of bracket(); track $index) {
+                            <h4>{{ round.name }}</h4>
+                            @for (game of round.matches; track $index) {
+                                <div class="match">
+                                    <span
+                                        [class.won]="
+                                            game.homeTeam &&
+                                            game.homeTeam.id ===
+                                                game.winnerTeamId
+                                        "
+                                    >
+                                        @if (game.homeTeam; as team) {
+                                            <app-statistics-image
+                                                [url]="team.logoUrl"
+                                                [name]="team.name"
+                                            />{{ team.name }}
+                                        } @else {
+                                            {{ game.homeSourceLabel }}
+                                        }
+                                    </span>
+                                    <a
+                                        [routerLink]="
+                                            game.id &&
+                                            game.status === 'finished'
+                                                ? [
+                                                      '/matches',
+                                                      game.id,
+                                                      'protocol',
+                                                  ]
+                                                : null
+                                        "
+                                    >
+                                        {{ score(game) }}
+                                        @if (
+                                            game.penalties &&
+                                            game.status === 'finished'
+                                        ) {
+                                            <small
+                                                >пен.
+                                                {{ game.penalties.home }} :
+                                                {{ game.penalties.away }}</small
+                                            >
+                                        } @else if (
+                                            game.extraTime &&
+                                            game.status === 'finished'
+                                        ) {
+                                            <small>доп. вр.</small>
+                                        }
+                                        @if (game.administrativeDecision) {
+                                            <small>тех.</small>
+                                        }
+                                    </a>
+                                    <span
+                                        [class.won]="
+                                            game.awayTeam &&
+                                            game.awayTeam.id ===
+                                                game.winnerTeamId
+                                        "
+                                    >
+                                        @if (game.awayTeam; as team) {
+                                            {{ team.name
+                                            }}<app-statistics-image
+                                                [url]="team.logoUrl"
+                                                [name]="team.name"
+                                            />
+                                        } @else {
+                                            {{ game.awaySourceLabel }}
+                                        }
+                                    </span>
+                                </div>
+                            }
+                        }
+                    } @else if (currentTable && currentTable.rows.length) {
+                        <table [attr.aria-label]="currentTable.label">
+                            <thead>
+                                <tr>
+                                    <th>№</th>
+                                    <th>Команда</th>
+                                    <th class="games" aria-label="Игры">И</th>
+                                    <th class="detail" aria-label="Победы">
+                                        В
+                                    </th>
+                                    <th class="detail" aria-label="Ничьи">Н</th>
+                                    <th class="detail" aria-label="Поражения">
+                                        П
+                                    </th>
+                                    <th class="diff" aria-label="Разница мячей">
+                                        РМ
+                                    </th>
+                                    <th class="score" aria-label="Очки">О</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (
+                                    row of currentTable.rows;
+                                    track row.team.id
+                                ) {
+                                    <tr>
+                                        <td>{{ row.position }}</td>
+                                        <td>
+                                            <a
+                                                class="name"
+                                                [routerLink]="[
+                                                    '/team',
+                                                    row.team.id,
+                                                ]"
+                                                ><app-statistics-image
+                                                    [url]="row.team.logoUrl"
+                                                    [name]="row.team.name"
+                                                />{{ row.team.name }}</a
+                                            >
+                                        </td>
+                                        <td>{{ row.played }}</td>
+                                        <td class="detail">{{ row.wins }}</td>
+                                        <td class="detail">{{ row.draws }}</td>
+                                        <td class="detail">{{ row.losses }}</td>
+                                        <td>
+                                            {{
+                                                row.goalDifference > 0
+                                                    ? '+'
+                                                    : ''
+                                            }}{{ row.goalDifference }}
+                                        </td>
+                                        <td>{{ row.points }}</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    } @else {
+                        <p class="state">Таблица пока не сформирована.</p>
+                    }
+                    @if (table() && bracket().length) {
+                        <button
+                            class="more"
+                            [class.up]="playoff()"
+                            (click)="playoff.set(!playoff())"
+                        >
+                            {{ playoff() ? 'К таблице' : 'Показать плей-офф' }}
+                        </button>
+                    }
+                </section>
+                <section aria-labelledby="home-leaders">
+                    <div class="top">
+                        <h3 id="home-leaders">Лидеры</h3>
+                        <div
+                            class="segments metrics"
+                            role="group"
+                            aria-label="Показатель игроков"
+                        >
+                            @for (option of metrics; track option.key) {
+                                <button
+                                    [attr.aria-pressed]="metric() === option"
+                                    (click)="
+                                        metric.set(option); expanded.set(false)
+                                    "
+                                >
+                                    {{ option.name }}
+                                </button>
+                            }
+                        </div>
+                    </div>
+                    @if (!leaders()) {
+                        <div class="state" role="alert">
+                            Не удалось загрузить лидеров.
+                            <button (click)="retry()">Повторить</button>
+                        </div>
+                    } @else if (shown().length) {
+                        <table class="people" aria-label="Лидеры всего турнира">
+                            <thead>
+                                <tr>
+                                    <th>№</th>
+                                    <th>Игрок</th>
+                                    <th class="games" aria-label="Матчи">И</th>
+                                    <th class="score">{{ metric().short }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (item of shown(); track item.player.id) {
+                                    <tr>
+                                        <td>{{ item.position }}</td>
+                                        <td>
+                                            <a
+                                                class="name"
+                                                [routerLink]="[
+                                                    '/team',
+                                                    item.team.id,
+                                                    'players',
+                                                    item.player.id,
+                                                ]"
+                                            >
+                                                <app-statistics-image
+                                                    [portrait]="true"
+                                                    [url]="item.player.photoUrl"
+                                                    [name]="item.player.name"
+                                                />
+                                                <span
+                                                    >{{ item.player.name
+                                                    }}<small
+                                                        >{{ item.team.name }}
+                                                        @if (
+                                                            metric().key ===
+                                                            'goalContributions'
+                                                        ) {
+                                                            · {{ item.goals }} +
+                                                            {{ item.assists }}
+                                                        }
+                                                    </small></span
+                                                >
+                                            </a>
+                                        </td>
+                                        <td>{{ item.matches }}</td>
+                                        <td>{{ item.value }}</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    } @else {
+                        <p class="state">
+                            По этому показателю пока нет данных.
+                        </p>
+                    }
+                    <div class="leader-actions">
+                        @if (ranked().length > 5) {
+                            <button
+                                class="more"
+                                [class.up]="expanded()"
+                                [attr.aria-expanded]="expanded()"
+                                (click)="expanded.set(!expanded())"
+                            >
+                                {{
+                                    expanded()
+                                        ? 'Свернуть'
+                                        : 'Показать топ-' + ranked().length
+                                }}
+                            </button>
+                        }
+                        <a
+                            routerLink="/statistics/players"
+                            [queryParams]="{
+                                tournament: stats.id,
+                                sort: metric().key,
+                            }"
+                            >Вся статистика игроков</a
+                        >
+                    </div>
+                </section>
+            </div>
+        }
+    } @else {
+        <p class="state">Нет доступных турниров.</p>
+    }
+</section>

@@ -1,23 +1,56 @@
+<header>
+    <h2 id="home-matches-title">
+        Игра решает<span aria-hidden="true">.</span>
+    </h2>
+    <div class="filters" role="group" aria-label="Фильтр матчей">
+        @for (filter of filters; track filter.key) {
+            <button
+                type="button"
+                [attr.aria-pressed]="activeFilter() === filter.key"
+                (click)="selectFilter(filter.key)"
+            >
+                {{ filter.title }}
+            </button>
+        }
+    </div>
+    <a routerLink="/matches">Календарь матчей</a>
+</header>
 @if (isLoading()) {
-    <div class="matches-slider__empty">Загрузка матчей...</div>
+    <div class="notice" role="status">Загрузка матчей…</div>
 } @else if (error()) {
-    <div class="matches-slider__empty" role="alert">{{ error() }}</div>
-} @else {
-    @let matches = this.matches();
-    @if (matches.length) {
-        <swiper-container #swiperEl class="match-swiper" init="false">
-            @for (match of matches; track match.id) {
-                <swiper-slide>
-                    <app-match-card
-                        [match]="match"
-                        (cardClick)="openProtocol($event)"
-                    />
-                </swiper-slide>
-            }
-        </swiper-container>
-    } @else {
-        <div class="matches-slider__empty">
+    <div class="notice" role="alert">
+        {{ error() }}
+        <button type="button" (click)="reload()">Повторить</button>
+    </div>
+} @else if (!filtered().length) {
+    <div class="notice" role="status">
+        @if (!groups().all.length) {
             Пока нет матчей действующих турниров.
-        </div>
+        } @else if (activeFilter() === 'upcoming') {
+            Ближайшие матчи пока не назначены.
+        } @else {
+            Пока нет завершённых матчей.
+        }
+        @if (groups().all.length) {
+            <button type="button" (click)="selectFilter('all')">
+                Показать все матчи
+            </button>
+        }
+    </div>
+} @else {
+    <div class="cards">
+        @for (card of visible(); track card.match.id) {
+            <app-match-card
+                [match]="card.match"
+                [state]="card.state"
+                [now]="now()"
+            />
+        }
+    </div>
+    @if (visible().length < filtered().length) {
+        <button type="button" class="more" (click)="showMore()">
+            Показать ещё
+            <span>{{ visible().length }} из {{ filtered().length }}</span>
+        </button>
     }
 }

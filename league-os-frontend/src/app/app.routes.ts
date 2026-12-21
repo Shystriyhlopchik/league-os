@@ -179,6 +179,14 @@ export const routes: Routes = [
             ),
     },
     {
+        path: 'statistics/players',
+        title: 'Индивидуальная статистика — Дворовая лига',
+        loadComponent: () =>
+            import('./pages/player-statistics/player-statistics.component').then(
+                (m) => m.PlayerStatisticsComponent,
+            ),
+    },
+    {
         path: 'statistics',
         loadComponent: () =>
             import('./pages/standings/standings-page.component').then(
@@ -203,6 +211,14 @@ export const routes: Routes = [
         path: 'dashboard',
         canActivate: [authGuard],
         children: [
+            {
+                path: 'site-appearance',
+                canActivate: [roleGuard([UserRole.SuperAdmin, UserRole.Admin])],
+                loadComponent: () =>
+                    import('./pages/site-appearance/site-appearance.component').then(
+                        (m) => m.SiteAppearanceComponent,
+                    ),
+            },
             {
                 path: 'communities',
                 loadComponent: () =>
@@ -333,6 +349,14 @@ export const routes: Routes = [
                 loadComponent: () =>
                     import('./pages/tournament-builder/ui/tournament-builder-page.component').then(
                         (m) => m.TournamentBuilderPageComponent,
+                    ),
+            },
+            {
+                path: 'tournament-export',
+                canActivate: [authGuard],
+                loadComponent: () =>
+                    import('./pages/tournament-export/tournament-export.component').then(
+                        (m) => m.TournamentExportComponent,
                     ),
             },
             {

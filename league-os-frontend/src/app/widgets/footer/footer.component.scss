@@ -2,84 +2,210 @@
     display: block;
 }
 .footer {
-    color: #b3bdb3;
+    color: #c3cdc6;
     background: #101313;
     border-top: 1px solid var(--brand-border);
+    font-size: 14px;
 }
 .footer__inner {
     max-width: 1360px;
     margin: auto;
-    padding: 48px 32px;
+    padding: 48px 32px 16px;
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 48px;
-    align-items: center;
+    grid-template-columns: 1.35fr 1fr 1fr 1fr;
+    grid-template-areas:
+        'logo competition league contacts'
+        'intro competition league contacts'
+        'line line line line'
+        'bottom bottom bottom up';
+    column-gap: 24px;
+    grid-template-rows: auto 1fr auto auto;
 }
-.footer__top {
-    display: flex;
+.footer__inner::before {
+    content: '';
+    grid-area: line;
+    border-top: 1px solid var(--brand-border);
+    margin: 28px 0 16px;
+}
+a,
+button {
+    display: inline-flex;
+    width: fit-content;
     align-items: center;
-    gap: 32px;
+    min-height: 44px;
+    gap: 12px;
+    color: inherit;
+    text-decoration: none;
+    transition: color 180ms ease;
+}
+a:hover,
+a:focus-visible,
+.footer__intro span,
+.footer__up {
+    color: var(--brand-accent);
+}
+svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    flex: none;
 }
 .footer__logo {
-    width: 164px;
+    grid-area: logo;
+}
+.footer__logo img {
     height: auto;
 }
-.footer__copyright {
-    max-width: 210px;
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.7;
+.footer__intro {
+    grid-area: intro;
+    color: var(--brand-muted);
 }
-.footer__bottom {
-    display: flex;
-    justify-content: flex-end;
-    gap: 56px;
-}
-.footer__title {
+.footer__intro p {
+    margin: 24px 0 12px;
     color: var(--brand-concrete);
-    font: 600 20px/1.2 var(--brand-display-font);
-    margin: 0 0 8px;
+    font: 600 30px/1.18 var(--brand-display-font);
+    text-transform: uppercase;
 }
-.footer__text,
-.footer__email {
-    font-size: 13px;
-    line-height: 1.7;
-    margin: 0;
+.footer__intro span {
+    display: block;
+}
+.footer__competition {
+    grid-area: competition;
+}
+.footer__league {
+    grid-area: league;
+}
+.footer__contacts {
+    grid-area: contacts;
+}
+nav,
+.footer__contacts {
+    display: flex;
+    flex-direction: column;
+}
+h2 {
+    margin: 6px 0 12px;
+    color: var(--brand-concrete);
+    font-size: 22px;
+    text-transform: uppercase;
 }
 .footer__email {
+    margin-top: 10px;
+    align-items: flex-start;
+}
+.footer__email strong {
+    display: block;
     color: var(--brand-accent);
     overflow-wrap: anywhere;
 }
-.footer__icons {
+.footer__email:hover strong,
+.footer__email:focus-visible strong {
+    text-decoration: underline;
+}
+.footer__bottom,
+.footer__developer {
     display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 12px;
-    margin-top: 12px;
 }
-.footer__icon-link {
-    width: 32px;
-    height: 32px;
+.footer__bottom {
+    grid-area: bottom;
+    grid-column-end: -1;
+    margin-right: clamp(140px, 20vw, 280px);
+    color: var(--brand-muted);
+    font-size: 13px;
 }
-.footer__icon-link img {
-    width: 32px;
-    height: 32px;
-    object-fit: contain;
+small {
+    font-size: inherit;
+}
+.footer__up {
+    grid-area: up;
+    place-self: center end;
+    background: none;
+    border: 0;
+    padding: 0;
+    font-weight: 750;
+    cursor: pointer;
+}
+.footer__up:hover,
+.footer__up:focus-visible {
+    color: #fff;
+}
+@media (max-width: 960px) {
+    .footer__inner {
+        grid-template-columns: 1fr 1fr 0.8fr 1.2fr;
+        column-gap: 16px;
+    }
+    .footer__logo img {
+        width: 144px;
+    }
+    h2 {
+        font-size: 20px;
+    }
 }
 @media (max-width: 767px) {
     .footer__inner {
-        grid-template-columns: 1fr;
-        gap: 32px;
-        padding: 36px 20px;
+        padding: 26px 16px 16px;
+        grid-template-columns: 1.1fr 1fr;
+        grid-template-areas:
+            'logo up'
+            'intro intro'
+            'competition league'
+            'contacts contacts'
+            'line line'
+            'bottom bottom';
     }
-    .footer__top {
-        justify-content: space-between;
-        gap: 24px;
+    .footer__intro {
+        margin-bottom: 16px;
+        padding-bottom: 20px;
+        border-bottom: 1px solid var(--brand-border);
     }
-    .footer__logo {
-        width: 136px;
+    .footer__intro p {
+        font-size: clamp(21px, 6vw, 26px);
+        margin: 14px 0 6px;
+    }
+    .footer__intro span {
+        display: inline;
+    }
+    h2 {
+        font-size: clamp(18px, 5vw, 20px);
+        margin-bottom: 6px;
+    }
+    .footer__contacts {
+        border-top: 1px solid var(--brand-border);
+        margin-top: 14px;
+        padding-top: 16px;
+    }
+    .footer__email {
+        margin-top: 0;
+        align-items: center;
+    }
+    .footer__email span,
+    .footer__bottom {
+        font-size: 12px;
+    }
+    .footer__email strong {
+        font-size: 14px;
+    }
+    .footer__inner::before {
+        margin-top: 20px;
     }
     .footer__bottom {
-        justify-content: space-between;
-        gap: 24px;
+        margin-right: 0;
         flex-wrap: wrap;
+    }
+}
+@media screen {
+    .footer::after {
+        content: '';
+        display: block;
+        height: clamp(76px, 9vw, 132px);
+        background: url('/brand/elements/yard.svg') center bottom / auto 100%
+            repeat-x;
+        pointer-events: none;
+    }
+    .footer--winter::after {
+        background-image: url('/brand/winter/yard.svg');
     }
 }

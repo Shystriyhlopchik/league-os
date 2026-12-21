@@ -1,70 +1,94 @@
 import {
     Component,
     computed,
-    CUSTOM_ELEMENTS_SCHEMA,
     effect,
-    ElementRef,
     inject,
     input,
-    ViewChild,
+    signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { interval, map } from 'rxjs';
+import { matchCardState } from '../../../entities/match/model/match-card.vm';
 import { MatchCardComponent } from '../../../entities/match/ui/match-card/match-card.component';
 import { MatchesSliderStore } from '../model/matches-slider.store';
-import { Router } from '@angular/router';
+
+type Filter = 'upcoming' | 'results' | 'all';
+const PAGE_SIZE = 3;
 
 @Component({
     selector: 'app-matches-slider',
-    imports: [MatchCardComponent],
-    schemas: [CUSTOM_ELEMENTS_SCHEMA],
+    imports: [MatchCardComponent, RouterLink],
     providers: [MatchesSliderStore],
     templateUrl: './matches-slider.component.html',
     styleUrl: './matches-slider.component.scss',
 })
 export class MatchesSliderComponent {
     private readonly store = inject(MatchesSliderStore);
-
     readonly communityId = input<number | string>();
-    private readonly router = inject(Router);
-
-    readonly matches = this.store.matches;
     readonly isLoading = this.store.isLoading;
-    readonly isEmpty = this.store.isEmpty;
     readonly error = this.store.error;
+    readonly filters = [
+        { key: 'upcoming', title: 'Ближайшие' },
+        { key: 'results', title: 'Результаты' },
+        { key: 'all', title: 'Все матчи' },
+    ] as const;
+    private readonly choice = signal<Filter | null>(null);
+    private readonly limit = signal(PAGE_SIZE);
+    readonly now = toSignal(interval(60_000).pipe(map(() => new Date())), {
+        initialValue: new Date(),
+    });
 
-    readonly initialSlideIndex = computed(() => {
-        const index = this.matches().findIndex(
-            (match) => match.status === 'scheduled',
+    readonly groups = computed(() => {
+        const now = this.now();
+        const cards = this.store.matches().map((match) => ({
+            match,
+            state: matchCardState(match, now),
+            start: new Date(match.matchDateTime).getTime(),
+        }));
+        const live = cards.filter((c) => c.state === 'live');
+        const scheduled = cards
+            .filter((c) => c.state === 'scheduled')
+            .sort((a, b) => a.start - b.start);
+        const upcoming = [...live, ...scheduled];
+        const previous = cards
+            .filter((c) => c.state === 'finished' || c.state === 'pending')
+            .sort((a, b) => b.start - a.start);
+        const results = previous.filter((c) => c.state === 'finished');
+        const other = cards.filter(
+            (c) => c.state === 'postponed' || c.state === 'cancelled',
         );
+        return { upcoming, results, all: [...upcoming, ...previous, ...other] };
+    });
 
-        return Math.max(
-            0,
-            index === -1 ? this.matches().length - 1 : index - 1,
+    readonly activeFilter = computed(() => {
+        const { upcoming, results } = this.groups();
+        return (
+            this.choice() ??
+            (upcoming.length ? 'upcoming' : results.length ? 'results' : 'all')
         );
     });
+    readonly filtered = computed(() => this.groups()[this.activeFilter()]);
+    readonly visible = computed(() => this.filtered().slice(0, this.limit()));
 
     constructor() {
         effect(() => {
-            this.store.loadActiveCommunity(this.communityId());
+            this.choice.set(null);
+            this.limit.set(PAGE_SIZE);
+            this.reload();
         });
     }
 
-    @ViewChild('swiperEl')
-    set swiperElement(elementRef: ElementRef<HTMLElement> | undefined) {
-        if (!elementRef) return;
-
-        const swiperEl = elementRef.nativeElement as any;
-
-        Object.assign(swiperEl, {
-            loop: false,
-            spaceBetween: 25,
-            slidesPerView: 'auto',
-            initialSlide: this.initialSlideIndex(),
-        });
-
-        swiperEl.initialize();
+    reload(): void {
+        this.store.loadActiveCommunity(this.communityId());
     }
 
-    openProtocol(matchId: number | string): void {
-        this.router.navigate(['/matches', matchId, 'protocol']);
+    selectFilter(filter: Filter): void {
+        this.choice.set(filter);
+        this.limit.set(PAGE_SIZE);
+    }
+
+    showMore(): void {
+        this.limit.update((count) => count + PAGE_SIZE);
     }
 }

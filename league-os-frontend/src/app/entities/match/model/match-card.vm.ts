@@ -24,3 +24,13 @@ export interface MatchCardVm {
 
     seasonYear: number;
 }
+
+export type MatchCardState = MatchStatus | 'pending' | 'postponed';
+
+export function matchCardState(match: MatchCardVm, now: Date): MatchCardState {
+    if (match.postponed) return 'postponed';
+    if (match.status !== 'scheduled') return match.status;
+    const start = new Date(match.matchDateTime);
+    if (!Number.isFinite(start.getTime())) return 'postponed';
+    return start < now ? 'pending' : 'scheduled';
+}
