@@ -32,6 +32,7 @@ import {
       TournamentEntity,
     ]),
   ],
+  exports: [PlayersService],
   controllers: [PlayersController, PlayerProfilesController],
   providers: [PlayersService, PlayerProfilesService],
 })

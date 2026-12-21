@@ -44,6 +44,28 @@ export interface PlayerCard {
     stats: PlayerCardStats;
 }
 
+export type PlayerTotals = Pick<PlayerCard, 'playerId' | 'team'> &
+    Pick<
+        PlayerCardStats,
+        | 'matches'
+        | 'goals'
+        | 'assists'
+        | 'goalContributions'
+        | 'yellowCards'
+        | 'redCards'
+    >;
+
+export type PlayerStatistics = PlayerTotals &
+    Pick<PlayerCard, 'name' | 'photoUrl' | 'position' | 'positionName'> & {
+        ovr: number;
+    };
+
+export interface TournamentPlayerStatistics {
+    tournamentId: number;
+    players: PlayerStatistics[];
+    groups: { id: number; name: string; rows: PlayerTotals[] }[];
+}
+
 export interface TournamentPlayerCards {
     tournamentId: number;
     tournamentName: string;

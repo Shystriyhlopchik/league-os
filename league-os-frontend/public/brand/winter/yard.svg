@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="110" viewBox="0 0 1000 110">
+  <defs>
+    <g id="tree">
+      <path d="M0-72-16-42-9-44-23-21-13-24-30 0H30L13-24 23-21 9-44 16-42Z" fill="#26473f"/>
+      <path d="M0-72-16-42-3-50 0-48 12-50ZM-9-44-23-21-7-31 6-29-1-33ZM-13-24-30 0-16-8 2-11-8-12Z" fill="#86a9a0"/>
+    </g>
+    <pattern id="windows" width="19" height="17" patternUnits="userSpaceOnUse">
+      <rect x="3" y="2" width="7" height="9" fill="#364b45"/>
+    </pattern>
+    <g id="block">
+      <path fill="#21302e" d="M0 0H86V90H0Z"/><path fill="#172222" d="M86 0 107 9V90H86Z"/>
+      <path fill="url(#windows)" d="M6 4H82V88H6Z"/>
+      <path fill="#ffda87" d="M9 6h7v9H9zM66 23h7v9h-7zM28 40h7v9h-7zM47 57h7v9h-7z"/>
+      <path d="M-2 0H86L109 9" fill="none" stroke="#90b2ad" stroke-width="4"/>
+    </g>
+  </defs>
+  <path fill="#192523" d="M0 72H44V47H95V69H122V37H221V64H239V54H329V74H346V46H400V72H476V58H532V39H609V70H655V51H760V62H814V28H879V57H947V72H1000V110H0Z"/>
+  <use xlink:href="#block" x="48" y="22"/><use xlink:href="#block" x="168" y="45"/><use xlink:href="#block" x="322" y="63"/>
+  <use xlink:href="#block" x="556" y="46"/><use xlink:href="#block" x="672" y="14"/><use xlink:href="#block" x="799" y="59"/>
+  <use xlink:href="#tree" x="31" y="101"/><use xlink:href="#tree" x="160" y="100"/>
+  <use xlink:href="#tree" x="283" y="98"/><use xlink:href="#tree" transform="translate(314 98) scale(.66)"/>
+  <use xlink:href="#tree" x="596" y="99"/><use xlink:href="#tree" x="792" y="104"/>
+  <use xlink:href="#tree" x="916" y="97"/><use xlink:href="#tree" transform="translate(954 99) scale(.67)"/>
+  <path d="M437 99V55H536V99" stroke="#afccc6" stroke-width="4" fill="none"/>
+  <circle cx="502" cy="90" r="9" fill="#d6ff3f"/>
+  <path d="M0 95Q176 82 366 97T698 97T1000 95V110H0Z" fill="#62847e"/>
+  <path d="M0 97Q126 109 316 98T686 100T1000 97V110H0Z" fill="#c6dcd7"/>
+  <g fill="#e1fff7"><circle cx="205" cy="19" r="2"/><circle cx="381" cy="29" r="1.6"/><circle cx="488" cy="41" r="1.4"/><circle cx="817" cy="15" r="1.7"/><circle cx="902" cy="43" r="2"/><circle cx="977" cy="11" r="1.4"/></g>
+</svg>

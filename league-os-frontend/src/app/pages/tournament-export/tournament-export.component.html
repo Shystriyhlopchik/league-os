@@ -1,0 +1,252 @@
+@let edition = selected();
+<section class="export" aria-labelledby="export-heading">
+    <a routerLink="/dashboard" class="back">← Личный кабинет</a>
+    <header>
+        <div>
+            <p class="label">Турниры / Отчётность</p>
+            <h1 id="export-heading">Экспорт турнира<span>.</span></h1>
+        </div>
+        <span class="format">
+            <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+            >
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M3 9h18M3 14.5h18M10 9v11" />
+            </svg>
+            Excel · .xlsx
+        </span>
+    </header>
+    @if (loading()) {
+        <p class="state" role="status">Загружаем турниры…</p>
+    } @else if (listError()) {
+        <div class="state" role="alert">
+            Не удалось загрузить турниры.
+            <button (click)="load()">Повторить</button>
+        </div>
+    } @else if (edition) {
+        <div class="layout">
+            <div class="overview">
+                <fieldset [disabled]="downloading()" class="panel source">
+                    <legend>Выбор турнира</legend>
+                    <label
+                        >Соревнование
+                        <select
+                            #competition
+                            (change)="
+                                change('competitionId', competition.value)
+                            "
+                        >
+                            @for (
+                                item of competitions();
+                                track item.competitionId
+                            ) {
+                                <option
+                                    [value]="item.competitionId"
+                                    [selected]="
+                                        item.competitionId ===
+                                        edition.competitionId
+                                    "
+                                >
+                                    {{ item.competition }} ·
+                                    {{ item.community }}
+                                </option>
+                            }
+                        </select>
+                    </label>
+                    <label
+                        >Сезон
+                        <select
+                            #season
+                            (change)="change('seasonId', season.value)"
+                        >
+                            @for (item of seasons(); track item.seasonId) {
+                                <option
+                                    [value]="item.seasonId"
+                                    [selected]="
+                                        item.seasonId === edition.seasonId
+                                    "
+                                >
+                                    {{ item.season }}
+                                </option>
+                            }
+                        </select>
+                    </label>
+                    <label
+                        >Турнир
+                        <select
+                            #tournament
+                            (change)="change('id', tournament.value)"
+                        >
+                            @for (item of tournaments(); track item.id) {
+                                <option
+                                    [value]="item.id"
+                                    [selected]="item.id === edition.id"
+                                >
+                                    {{ item.name }}
+                                </option>
+                            }
+                        </select>
+                    </label>
+                </fieldset>
+                <div class="preview panel" aria-live="polite">
+                    <div class="preview-heading">
+                        <span class="label">Данные турнира</span>
+                        <span class="tag" [class.active]="!edition.finished">{{
+                            edition.finished ? 'Завершён' : 'В процессе'
+                        }}</span>
+                    </div>
+                    <h2>{{ edition.name }}</h2>
+                    @if (edition.start || edition.end) {
+                        <p>
+                            {{ edition.start | date: 'dd.MM.y' }}
+                            @if (edition.start && edition.end) {
+                                —
+                            }
+                            {{ edition.end | date: 'dd.MM.y' }}
+                        </p>
+                    }
+                    @if (preview(); as data) {
+                        <dl>
+                            <div>
+                                <dt>Команды</dt>
+                                <dd>{{ data.teams }}</dd>
+                            </div>
+                            <div>
+                                <dt>Игроки</dt>
+                                <dd>{{ data.players }}</dd>
+                            </div>
+                            <div>
+                                <dt>Матчи</dt>
+                                <dd>{{ data.matches }}</dd>
+                            </div>
+                        </dl>
+                        <p>
+                            Подтверждённые результаты · {{ data.official }} из
+                            {{ data.matches }}
+                        </p>
+                        @if (!data.finished) {
+                            <p class="warning">
+                                Турнир ещё идёт. Отчёт будет промежуточным.
+                            </p>
+                        }
+                    } @else if (previewError()) {
+                        <p role="alert">Не удалось загрузить данные турнира.</p>
+                        <button type="button" (click)="select(edition)">
+                            Повторить
+                        </button>
+                    } @else {
+                        <p role="status">Считаем участников и матчи…</p>
+                    }
+                </div>
+            </div>
+            <fieldset class="panel contents" [disabled]="downloading()">
+                <legend>Состав отчёта</legend>
+                <div class="tools">
+                    <label class="choose-all"
+                        ><input
+                            type="checkbox"
+                            [checked]="chosen().length === sections.length"
+                            [indeterminate]="
+                                chosen().length > 0 &&
+                                chosen().length < sections.length
+                            "
+                            (change)="toggleAll()"
+                        />Выбрать всё</label
+                    >
+                    <button
+                        type="button"
+                        (click)="
+                            choose([
+                                'summary',
+                                'standings',
+                                'teams',
+                                'matches',
+                                'players',
+                            ])
+                        "
+                    >
+                        Итоги турнира
+                    </button>
+                    <button
+                        type="button"
+                        (click)="choose([])"
+                        [disabled]="!chosen().length"
+                    >
+                        Снять все
+                    </button>
+                </div>
+                <div class="choices">
+                    @for (item of sections; track item.id) {
+                        <label
+                            class="choice"
+                            [class.checked]="chosen().includes(item.id)"
+                        >
+                            <input
+                                type="checkbox"
+                                [checked]="chosen().includes(item.id)"
+                                (change)="toggle(item.id)"
+                            />
+                            <span
+                                ><strong>{{ item.name }}</strong
+                                ><small>{{ item.hint }}</small></span
+                            >
+                        </label>
+                    }
+                </div>
+                <p class="hint">
+                    Каждый раздел займёт отдельный лист. В статистику входят
+                    только подтверждённые матчи.
+                </p>
+            </fieldset>
+        </div>
+        <footer>
+            <div class="file">
+                <strong aria-live="polite">{{
+                    chosen().length
+                        ? 'Выбрано разделов · ' +
+                          chosen().length +
+                          ' из ' +
+                          sections.length
+                        : 'Выберите хотя бы один раздел'
+                }}</strong>
+                @if (failure()) {
+                    <small role="alert">{{ failure() }}</small>
+                } @else if (success()) {
+                    <small role="status">{{ success() }}</small>
+                } @else {
+                    <small>{{ edition.filename }}</small>
+                }
+            </div>
+            <button
+                class="download"
+                type="button"
+                (click)="download()"
+                [disabled]="!ready()"
+                [attr.aria-busy]="downloading()"
+            >
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                >
+                    <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+                </svg>
+                {{ downloading() ? 'Формируем отчёт…' : 'Скачать отчёт' }}
+            </button>
+        </footer>
+    } @else {
+        <div class="state" role="status">
+            <h2>Нет доступных турниров</h2>
+            <p>
+                Здесь появятся текущие и завершённые турниры, которыми вы
+                управляете.
+            </p>
+        </div>
+    }
+</section>

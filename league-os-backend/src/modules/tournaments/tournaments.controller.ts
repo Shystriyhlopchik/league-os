@@ -839,6 +839,11 @@ export class TournamentsController {
     return this.tournamentsService.findBySeason(seasonId);
   }
 
+  @Get(':tournamentId/statistics-editions')
+  getStatisticsEditions(@Param('tournamentId', ParseIntPipe) tournamentId: number) {
+    return this.tournamentsService.getStatisticsEditions(tournamentId);
+  }
+
   @Get(':tournamentId/stats-summary')
   getStatsSummary(
     @Param('tournamentId', ParseIntPipe) tournamentId: number,
@@ -851,7 +856,8 @@ export class TournamentsController {
   getPlayerLeaders(
     @Param('tournamentId', ParseIntPipe) tournamentId: number,
     @Query('groupId', new ParseIntPipe({ optional: true })) groupId?: number,
+    @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
   ) {
-    return this.tournamentsService.getPlayerLeaders(tournamentId, groupId);
+    return this.tournamentsService.getPlayerLeaders(tournamentId, groupId, limit);
   }
 }

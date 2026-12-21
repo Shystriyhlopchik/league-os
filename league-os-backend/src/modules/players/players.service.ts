@@ -7,6 +7,7 @@ import { MatchEventType } from '../match-events/enums/match-event-type.enum';
 import { MatchRosterPlayerEntity } from '../match-rosters/entities/match-roster-player.entity';
 import { MatchEntity } from '../matches/entities/match.entity';
 import { MatchStatus } from '../matches/enums/match-status.enum';
+import { signedMatchResults } from '../matches/helper/signed-match-results';
 import { PlayerTournamentStatEntity } from '../player-tournament-stats/entities/player-tournament-stat.entity';
 import { TeamEntity } from '../teams/entities/team.entity';
 import { TournamentEntity } from '../tournaments/entities/tournaments.entity';
@@ -191,7 +192,144 @@ export class PlayersService {
       };
     }
 
-    const matchById = new Map(matches.map((match) => [match.id, match]));
+    const { rosterPlayers, events, discipline } = await this.loadProtocols(
+      tournamentId,
+      matchIds,
+    );
+    return this.buildTournamentCards(
+      tournament,
+      matches,
+      rosterPlayers,
+      events,
+      discipline,
+    );
+  }
+
+  async getStatistics(tournamentId: number) {
+    const tournament = await this.tournamentRepository.findOne({
+      where: { id: tournamentId, isActive: true },
+      select: { id: true, name: true, lifecycleStatus: true, status: true },
+    });
+    if (
+      !tournament ||
+      tournament.lifecycleStatus === TournamentLifecycleStatus.DRAFT ||
+      tournament.status === TournamentStatus.CANCELLED
+    ) {
+      throw new NotFoundException('Турнир не найден');
+    }
+
+    const finished = await this.matchRepository.find({
+      where: { tournamentId, status: MatchStatus.FINISHED },
+      relations: { group: true, stage: true },
+      select: {
+        id: true,
+        status: true,
+        matchDatetime: true,
+        group: { id: true, name: true, order: true },
+        stage: { id: true, name: true, order: true },
+      },
+    });
+    const matches = await signedMatchResults(
+      this.matchRepository.manager,
+      finished,
+    );
+    if (!matches.length) return { tournamentId, players: [], groups: [] };
+    const { rosterPlayers, events, discipline } = await this.loadProtocols(
+      tournamentId,
+      matches.map((m) => m.id),
+      true,
+    );
+    const { players } = this.buildTournamentCards(
+      tournament,
+      matches,
+      rosterPlayers,
+      events,
+      discipline,
+      true,
+    );
+    // Keep OVR comparable across filters. Only the match totals depend on the group.
+    const grouped = new Map<number, MatchEntity[]>();
+    for (const match of matches) {
+      if (!match.group) continue;
+      const list = grouped.get(match.group.id) ?? [];
+      list.push(match);
+      grouped.set(match.group.id, list);
+    }
+    const stages = new Set([...grouped.values()].map(([m]) => m.stage?.id));
+    const groups = [...grouped.values()]
+      .sort(
+        ([a], [b]) =>
+          (a.stage?.order ?? 0) - (b.stage?.order ?? 0) ||
+          a.group!.order - b.group!.order,
+      )
+      .map((games) => {
+        const { group, stage } = games[0];
+        const ids = new Set(games.map((m) => m.id));
+        const totals = this.accumulate(
+          games,
+          rosterPlayers.filter((p) => ids.has(p.matchRoster.matchId)),
+          events.filter((e) => ids.has(e.matchId)),
+          true,
+        );
+        return {
+          id: group!.id,
+          name:
+            stages.size > 1 && stage
+              ? stage.name + ' · ' + group!.name
+              : group!.name,
+          rows: [...totals.values()].map((p) => ({
+            playerId: p.player.id,
+            matches: p.appearances.size,
+            team: this.publicTeam(p.latest!.team),
+            goals: p.goals,
+            assists: p.assists,
+            goalContributions: p.goals + p.assists,
+            yellowCards: p.yellowCards + p.secondYellowCards,
+            redCards: p.redCards,
+          })),
+        };
+      });
+    return {
+      tournamentId,
+      groups,
+      players: players.map(
+        ({
+          playerId,
+          name,
+          photoUrl,
+          position,
+          positionName,
+          team,
+          ratings,
+          stats,
+        }) => ({
+          playerId,
+          name,
+          photoUrl,
+          position,
+          positionName,
+          team,
+          ovr: ratings.ovr,
+          matches: stats.matches,
+          goals: stats.goals,
+          assists: stats.assists,
+          goalContributions: stats.goalContributions,
+          yellowCards: stats.yellowCards + stats.secondYellowCards,
+          redCards: stats.redCards,
+        }),
+      ),
+    };
+  }
+
+  private publicTeam(team: TeamEntity) {
+    return { id: team.id, name: team.name, logoUrl: team.logoUrl ?? null };
+  }
+
+  private async loadProtocols(
+    tournamentId: number,
+    matchIds: number[],
+    includeEventPlayers = false,
+  ) {
     const [rosterPlayers, events] = await Promise.all([
       this.matchRosterPlayerRepository.find({
         where: {
@@ -210,10 +348,69 @@ export class PlayersService {
           matchId: In(matchIds),
           isCancelled: false,
         },
+        relations: includeEventPlayers
+          ? { player: true, assistPlayer: true, team: true }
+          : {},
         order: { id: 'ASC' },
       }),
     ]);
 
+    const playerIds = [...new Set(rosterPlayers.map((row) => row.player.id))];
+    const discipline = playerIds.length
+      ? await this.playerTournamentStatRepository.find({
+          where: { tournamentId, playerId: In(playerIds) },
+        })
+      : [];
+    return { rosterPlayers, events, discipline };
+  }
+
+  // The report passes its own consistent snapshot of official match protocols.
+  buildTournamentCards(
+    tournament: TournamentEntity,
+    matches: MatchEntity[],
+    rosterPlayers: MatchRosterPlayerEntity[],
+    events: MatchEventEntity[],
+    discipline: PlayerTournamentStatEntity[],
+    includeEventPlayers = false,
+  ): TournamentPlayerCardsDto {
+    const tournamentId = tournament.id;
+    const matchById = new Map(matches.map((match) => [match.id, match]));
+    const players = this.accumulate(
+      matches,
+      rosterPlayers,
+      events,
+      includeEventPlayers,
+    );
+    for (const stat of discipline) {
+      const accumulator = players.get(stat.playerId);
+      if (accumulator) accumulator.suspensions += stat.suspensionsServed;
+    }
+
+    const rawCards = this.buildRawCards([...players.values()], matchById);
+    this.calculateRatings(rawCards);
+
+    return {
+      tournamentId,
+      tournamentName: tournament.name,
+      ratingVersion: 1,
+      players: rawCards
+        .map((card) => this.toDto(card))
+        .sort(
+          (left, right) =>
+            right.ratings.ovr - left.ratings.ovr ||
+            right.stats.goalContributions - left.stats.goalContributions ||
+            left.name.localeCompare(right.name, 'ru'),
+        ),
+    };
+  }
+
+  private accumulate(
+    matches: MatchEntity[],
+    rosterPlayers: MatchRosterPlayerEntity[],
+    events: MatchEventEntity[],
+    includeEventPlayers: boolean,
+  ) {
+    const matchById = new Map(matches.map((m) => [m.id, m]));
     const players = new Map<number, PlayerCardAccumulator>();
     for (const rosterPlayer of rosterPlayers) {
       const accumulator = this.getOrCreateAccumulator(
@@ -239,40 +436,51 @@ export class PlayersService {
       }
     }
 
+    if (includeEventPlayers) this.addEventPlayers(players, matchById, events);
     this.applyEvents(players, events);
-    const playerIds = [...players.keys()];
-    if (playerIds.length) {
-      const disciplineStats = await this.playerTournamentStatRepository.find({
-        where: {
-          tournamentId,
-          playerId: In(playerIds),
-        },
-      });
-      for (const stat of disciplineStats) {
-        const accumulator = players.get(stat.playerId);
-        if (accumulator) {
-          accumulator.suspensions += stat.suspensionsServed;
+    return players;
+  }
+
+  // Legacy protocols may identify a scorer or assistant only in the events.
+  private addEventPlayers(
+    players: Map<number, PlayerCardAccumulator>,
+    matchById: Map<number, MatchEntity>,
+    events: MatchEventEntity[],
+  ) {
+    for (const event of events) {
+      if (!event.team) continue;
+      const goal =
+        event.eventType === MatchEventType.GOAL ||
+        event.eventType === MatchEventType.PENALTY_GOAL;
+      if (
+        !goal &&
+        event.eventType !== MatchEventType.YELLOW_CARD &&
+        event.eventType !== MatchEventType.SECOND_YELLOW_CARD &&
+        event.eventType !== MatchEventType.RED_CARD
+      )
+        continue;
+      for (const player of goal
+        ? [event.player, event.assistPlayer]
+        : [event.player]) {
+        if (!player) continue;
+        const entry = this.getOrCreateAccumulator(players, player);
+        entry.appearances.add(event.matchId);
+        if (
+          !entry.latest ||
+          this.isLaterMatch(
+            matchById.get(event.matchId),
+            matchById.get(entry.latest.matchId),
+          )
+        ) {
+          entry.latest = {
+            matchId: event.matchId,
+            team: event.team,
+            shirtNumber: null,
+            position: player.position,
+          };
         }
       }
     }
-
-    const rawCards = this.buildRawCards([...players.values()], matchById);
-    this.calculateRatings(rawCards);
-
-    return {
-      tournamentId,
-      tournamentName: tournament.name,
-      ratingVersion: 1,
-      players: rawCards
-        .map((card) => this.toDto(card))
-        .sort(
-          (left, right) =>
-            right.ratings.ovr - left.ratings.ovr ||
-            right.stats.goalContributions -
-              left.stats.goalContributions ||
-            left.name.localeCompare(right.name, 'ru'),
-        ),
-    };
   }
 
   // Only a published, completed edition of this competition can supply pre-season ratings.
@@ -283,17 +491,28 @@ export class PlayersService {
       .innerJoin('roster.match', 'game')
       .innerJoin('game.tournament', 'edition')
       .innerJoin('edition.season', 'season')
-      .innerJoin(TournamentEntity, 'target', 'target.id = :tournamentId', { tournamentId })
+      .innerJoin(TournamentEntity, 'target', 'target.id = :tournamentId', {
+        tournamentId,
+      })
       .innerJoin('target.season', 'targetSeason')
       .select('edition.id', 'id')
       .where('season.competitionId = targetSeason.competitionId')
       .andWhere('edition.id != target.id AND edition.isActive = true')
-      .andWhere('edition.status = :finished', { finished: TournamentStatus.FINISHED })
-      .andWhere('(edition.lifecycleStatus IS NULL OR edition.lifecycleStatus != :draft)', {
-        draft: TournamentLifecycleStatus.DRAFT,
+      .andWhere('edition.status = :finished', {
+        finished: TournamentStatus.FINISHED,
       })
-      .andWhere('game.status = :played AND appearance.wasAllowed = true', { played: MatchStatus.FINISHED })
-      .andWhere('game.matchDatetime < COALESCE(target.startDate, CURRENT_DATE + 1)')
+      .andWhere(
+        '(edition.lifecycleStatus IS NULL OR edition.lifecycleStatus != :draft)',
+        {
+          draft: TournamentLifecycleStatus.DRAFT,
+        },
+      )
+      .andWhere('game.status = :played AND appearance.wasAllowed = true', {
+        played: MatchStatus.FINISHED,
+      })
+      .andWhere(
+        'game.matchDatetime < COALESCE(target.startDate, CURRENT_DATE + 1)',
+      )
       .orderBy('game.matchDatetime', 'DESC')
       .addOrderBy('game.id', 'DESC')
       .limit(1)
@@ -603,11 +822,7 @@ export class PlayersService {
       photoUrl: accumulator.player.photoUrl ?? null,
       position: this.getPositionCode(card.positionKey),
       positionName: this.getPositionName(card.positionKey),
-      team: {
-        id: team.id,
-        name: team.name,
-        logoUrl: team.logoUrl ?? null,
-      },
+      team: this.publicTeam(team),
       shirtNumber: accumulator.latest?.shirtNumber ?? null,
       preferredFoot: accumulator.player.preferredFoot ?? null,
       preferredFootName: this.getPreferredFootName(

@@ -1,0 +1,58 @@
+<section aria-labelledby="appearance-heading">
+    <a routerLink="/dashboard">← Личный кабинет</a>
+    <p class="label">Управление сайтом</p>
+    <h1 id="appearance-heading">Оформление сайта<span>.</span></h1>
+    <article>
+        <div class="preview" aria-hidden="true">
+            <img src="brand/logos/horizontal_white.svg" alt="" />
+        </div>
+        <div class="settings">
+            <div class="row">
+                <h2 id="theme-title">Новогоднее оформление</h2>
+                @if (theme.loaded()) {
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-labelledby="theme-title"
+                        aria-describedby="scope"
+                        [attr.aria-checked]="theme.enabled()"
+                        [disabled]="theme.saving() || theme.loadError()"
+                        (click)="theme.setEnabled(!theme.enabled())"
+                    ></button>
+                }
+            </div>
+            <p id="scope">
+                Для всех посетителей сайта, включая гостей. Изменения
+                сохраняются сразу.
+            </p>
+            <div class="status" role="status" [class.active]="theme.enabled()">
+                @if (theme.loadError()) {
+                    <span>Не удалось загрузить настройку.</span>
+                    <button
+                        class="retry"
+                        type="button"
+                        (click)="theme.refresh()"
+                    >
+                        Повторить
+                    </button>
+                } @else if (theme.saving()) {
+                    Сохраняем…
+                } @else if (theme.loaded()) {
+                    <strong>{{
+                        theme.enabled() ? 'Включено' : 'Выключено'
+                    }}</strong>
+                    <a routerLink="/">На главную →</a>
+                } @else {
+                    Загружаем…
+                }
+            </div>
+            @if (theme.saveError()) {
+                <p class="error" role="alert">{{ theme.saveError() }}</p>
+            }
+        </div>
+    </article>
+    <p class="note">
+        На открытых страницах оформление обновится в течение 30 секунд или при
+        возвращении во вкладку.
+    </p>
+</section>

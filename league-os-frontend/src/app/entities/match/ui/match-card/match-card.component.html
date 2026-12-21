@@ -1,83 +1,78 @@
-<article
-    class="match-card"
-    role="button"
-    tabindex="0"
-    (click)="onCardClick()"
-    (keydown.enter)="onCardClick()"
-    (keydown.space)="onCardClick()"
+@let game = match();
+@let hasScore = state() === 'finished' || state() === 'live';
+<a
+    #link
+    [routerLink]="['/matches', game.id, 'protocol']"
+    (keydown.space)="$event.preventDefault(); link.click()"
 >
-    <div class="match-card__header">
-        <div class="match-card__season">
-            <img
-                [src]="match().competitionLogoUrl"
-                [alt]="match().competitionName"
-            />
-            <span>Сезон {{ match().seasonYear }}, {{ match().round }}</span>
-        </div>
-
-        <time class="match-card__date">
-            @if (match().postponed) { Матч перенесён · дата уточняется }
-            @else { {{ match().matchDateTime | date: "d MMMM, HH:mm" }} }
-        </time>
+    <div class="summary">
+        <span
+            >{{ game.competitionName }}
+            @if (round()) {
+                · {{ round() }}
+            }
+        </span>
+        <span class="status" [attr.data-state]="state()">{{
+            labels[state()]
+        }}</span>
     </div>
-
-    <div class="match-card__content">
-        <div class="match-card__team">
-            <img
-                class="match-card__logo"
-                [src]="match().homeTeamLogoUrl"
-                [alt]="'Логотип команды ' + match().homeTeamName"
-            />
-
-            <span class="match-card__team-name">
-                {{ match().homeTeamName }}
-            </span>
-        </div>
-
-        <div class="match-card__center">
-            @if (match().status === "scheduled") {
-                <strong class="match-card__score">
-                    <span>-</span>
-                    <span class="match-card__score-separator">:</span>
-                    <span>-</span>
-                </strong>
+    <div class="pitch">
+        @for (team of teams(); track $index) {
+            <div class="team">
+                <div class="crest" aria-hidden="true">
+                    @if (team.logo) {
+                        <img
+                            [src]="team.logo"
+                            alt=""
+                            (error)="team.logo = null"
+                        />
+                    } @else {
+                        <span [style.background-color]="team.color">{{
+                            team.initials
+                        }}</span>
+                    }
+                </div>
+                {{ team.name }}
+            </div>
+        }
+        <div class="center">
+            @if (state() === 'postponed' || state() === 'cancelled') {
+                <strong>VS</strong>
+                @if (state() === 'postponed') {
+                    <span>Дата уточняется</span>
+                }
             } @else {
-                <strong class="match-card__score">
-                    <span>{{ match().homeTeamScore }}</span>
-                    <span class="match-card__score-separator">:</span>
-                    <span>{{ match().awayTeamScore }}</span>
+                <strong>
+                    @if (hasScore) {
+                        {{ game.homeTeamScore ?? '–' }} :
+                        {{ game.awayTeamScore ?? '–' }}
+                    } @else {
+                        {{ game.matchDateTime | date: 'HH:mm' }}
+                    }
                 </strong>
-            }
-
-            @if (match().status === "finished") {
-                <span class="match-card__status">
-                    матч<br />
-                    окончен
-                </span>
-            }
-
-            @if (match().status === "cancelled") {
-                <span class="match-card__status">
-                    матч<br />
-                    отменён
-                </span>
+                <time>{{ game.matchDateTime | date: dateFormat() }}</time>
             }
         </div>
-
-        <div class="match-card__team">
-            <img
-                class="match-card__logo"
-                [src]="match().awayTeamLogoUrl"
-                [alt]="'Логотип команды ' + match().awayTeamName"
-            />
-
-            <span class="match-card__team-name">
-                {{ match().awayTeamName }}
-            </span>
-        </div>
     </div>
-
-    <div class="match-card__venue">
-        {{ match().venueName }}
+    <div class="details">
+        <span class="venue">
+            <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                aria-hidden="true"
+            >
+                <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+                <circle cx="12" cy="10" r="3" />
+            </svg>
+            {{ game.venueName || 'Место уточняется' }}
+        </span>
+        <span class="action"
+            >{{ hasScore ? 'Протокол' : 'Открыть матч' }}
+            <span aria-hidden="true">→</span></span
+        >
     </div>
-</article>
+</a>

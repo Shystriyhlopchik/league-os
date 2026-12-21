@@ -6,6 +6,7 @@ import {
     OnInit,
     signal,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { EMPTY, Subscription } from 'rxjs';
 import { catchError, finalize, switchMap, tap } from 'rxjs/operators';
@@ -29,12 +30,14 @@ type PositionFilter = 'ALL' | PlayerCardPosition;
 })
 export class PlayersPageComponent implements OnInit {
     private readonly pageSize = 24;
+    private readonly route = inject(ActivatedRoute);
     private readonly playerCardsApi = inject(PlayerCardsApi);
     private readonly tournamentsApi = inject(TournamentsApi);
     private readonly destroyRef = inject(DestroyRef);
     private loadSubscription?: Subscription;
 
     readonly cards = signal<PlayerCard[]>([]);
+    readonly isPrevious = signal(false);
     readonly tournamentName = signal<string | null>(null);
     readonly isLoading = signal(false);
     readonly error = signal<string | null>(null);
@@ -92,7 +95,12 @@ export class PlayersPageComponent implements OnInit {
     );
 
     ngOnInit(): void {
-        this.loadCards();
+        this.route.queryParamMap
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => {
+                this.visibleCount.set(this.pageSize);
+                this.loadCards();
+            });
     }
 
     loadCards(): void {
@@ -100,12 +108,13 @@ export class PlayersPageComponent implements OnInit {
         this.isLoading.set(true);
         this.error.set(null);
 
+        this.isPrevious.set(false);
+        this.tournamentName.set(null);
+        const previousIfEmpty =
+            this.route.snapshot.queryParamMap.get('previousIfEmpty') === 'true';
         this.loadSubscription = this.tournamentsApi
             .getActiveTournament()
             .pipe(
-                tap((tournament) =>
-                    this.tournamentName.set(tournament?.name ?? null),
-                ),
                 switchMap((tournament) => {
                     if (!tournament) {
                         this.cards.set([]);
@@ -113,13 +122,18 @@ export class PlayersPageComponent implements OnInit {
                         return EMPTY;
                     }
 
-                    return this.playerCardsApi.getTournamentCards(
-                        tournament.id,
-                    );
-                }),
-                tap((response) => {
-                    this.cards.set(response.players);
-                    this.tournamentName.set(response.tournamentName);
+                    return this.playerCardsApi
+                        .getTournamentCards(tournament.id, { previousIfEmpty })
+                        .pipe(
+                            tap((response) => {
+                                this.isPrevious.set(
+                                    response.tournamentId !== tournament.id &&
+                                        response.players.length > 0,
+                                );
+                                this.cards.set(response.players);
+                                this.tournamentName.set(response.tournamentName);
+                            }),
+                        );
                 }),
                 catchError(() => {
                     this.cards.set([]);

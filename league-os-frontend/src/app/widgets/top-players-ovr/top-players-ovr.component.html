@@ -3,14 +3,21 @@
     [attr.aria-labelledby]="'top-players-title-' + tournamentId()"
     [attr.aria-busy]="isLoading()"
 >
-    <header class="top-players__header">
-        <div>
-            <p>{{ tournamentName() || "Рейтинг активного турнира" }}</p>
-            <h2 [id]="'top-players-title-' + tournamentId()">
-                Топ-<span>5</span> игроков<span>.</span>
-            </h2>
-        </div>
-        <a routerLink="/players">Весь рейтинг</a>
+    <header>
+        <p>
+            @if (isPrevious()) {
+                <span>Прошлый турнир</span> ·
+            }
+            {{ tournamentName() || 'Рейтинг по OVR' }}
+        </p>
+        <h2 [id]="'top-players-title-' + tournamentId()">
+            Топ-<span>5</span> игроков<span>.</span>
+        </h2>
+        <a
+            routerLink="/players"
+            [queryParams]="isPrevious() ? { previousIfEmpty: true } : null"
+            >Весь рейтинг</a
+        >
     </header>
 
     @if (isLoading()) {
@@ -18,14 +25,21 @@
             Загружаем рейтинг игроков…
         </p>
     } @else if (hasError()) {
-        <div class="top-players__state top-players__state--error" role="alert">
-            <p>Не удалось загрузить рейтинг игроков</p>
+        <div class="top-players__state" role="alert">
+            Не удалось загрузить рейтинг игроков
             <button type="button" (click)="reload()">Повторить загрузку</button>
         </div>
     } @else if (!players().length) {
-        <p class="top-players__state">Для рейтинга пока недостаточно данных.</p>
+        <div class="top-players__state" role="status">
+            <strong>Для рейтинга пока недостаточно данных.</strong>
+            <span
+                >Лидеры появятся после публикации протоколов с составами
+                команд.</span
+            >
+            <a routerLink="/matches">Расписание матчей</a>
+        </div>
     } @else {
-        <div class="top-players__layout">
+        <div class="layout">
             @if (selectedPlayer(); as player) {
                 <article
                     #spotlight
@@ -33,71 +47,84 @@
                     [id]="panelId()"
                     [attr.aria-label]="'Показатели игрока ' + player.name"
                 >
-                    <div class="player-spotlight__visual">
-                        @for (portrait of [player]; track portrait.playerId) {
-                            @if (
-                                portrait.photoUrl &&
-                                !failedPhotoIds().has(portrait.playerId)
+                    <div class="hero">
+                        <div class="portrait">
+                            @for (
+                                portrait of [player];
+                                track portrait.playerId
                             ) {
-                                <img
-                                    class="player-spotlight__photo"
-                                    [src]="getMediaUrl(portrait.photoUrl)"
-                                    [alt]="portrait.name"
-                                    (error)="
-                                        markPhotoAsFailed(portrait.playerId)
-                                    "
-                                />
-                            } @else {
-                                <div
-                                    class="player-spotlight__fallback"
-                                    aria-hidden="true"
-                                >
-                                    <svg
-                                        viewBox="0 0 320 330"
-                                        focusable="false"
-                                    >
-                                        <path
-                                            d="M105 28 52 50 14 126l60 33 23-36v182h126V123l23 36 60-33-38-76-53-22c-10 18-27 28-55 28s-45-10-55-28Z"
-                                        />
-                                        <path
-                                            class="player-spotlight__collar"
-                                            d="M105 28c10 35 30 50 55 50s45-15 55-50"
-                                        />
-                                    </svg>
-                                    <span class="player-spotlight__shirt">{{
-                                        portrait.shirtNumber ??
-                                            getInitials(portrait.name)
-                                    }}</span>
-                                    <span
-                                        class="player-spotlight__missing-photo"
-                                        >Фотография пока не загружена</span
-                                    >
-                                </div>
+                                @if (
+                                    portrait.photoUrl &&
+                                    !failedPhotoIds().has(portrait.playerId)
+                                ) {
+                                    <img
+                                        class="player-spotlight__photo"
+                                        [src]="getMediaUrl(portrait.photoUrl)"
+                                        [alt]="portrait.name"
+                                        (error)="
+                                            markPhotoAsFailed(portrait.playerId)
+                                        "
+                                    />
+                                } @else {
+                                    <div class="player-spotlight__fallback">
+                                        <svg
+                                            viewBox="0 0 320 330"
+                                            aria-hidden="true"
+                                        >
+                                            <path
+                                                d="M105 28 52 50 14 126l60 33 23-36v182h126V123l23 36 60-33-38-76-53-22c-10 18-27 28-55 28s-45-10-55-28Z"
+                                            />
+                                            <path
+                                                fill="none"
+                                                d="M105 28c10 35 30 50 55 50s45-15 55-50M97 146v-22m126 22v-22"
+                                            />
+                                        </svg>
+                                        <span
+                                            class="player-spotlight__shirt"
+                                            aria-hidden="true"
+                                            >{{
+                                                portrait.shirtNumber ??
+                                                    getInitials(portrait.name)
+                                            }}</span
+                                        >
+                                        <span
+                                            class="sr-only player-spotlight__missing-photo"
+                                            >Фотография пока не загружена</span
+                                        >
+                                    </div>
+                                }
                             }
-                        }
-                        <span class="player-spotlight__place"
-                            >0{{ selectedPlace() }}
-                            <span>в рейтинге</span></span
-                        >
+                        </div>
                         <div
-                            class="player-spotlight__ovr"
+                            class="score"
                             title="Общий рейтинг относительно игроков той же позиции"
                         >
-                            <strong>{{ player.ratings.ovr }}</strong
-                            ><span>OVR / общий рейтинг</span>
+                            <strong>{{ player.ratings.ovr }}</strong> OVR
                         </div>
-                        <div class="player-spotlight__identity">
+                        <div class="identity">
                             <p>
+                                <b>{{ selectedPlace() }} место</b> ·
                                 {{ player.positionName }}
                                 @if (player.shirtNumber !== null) {
                                     · №{{ player.shirtNumber }}
                                 }
                             </p>
-                            <h3>{{ player.name }}</h3>
-                            <a [routerLink]="['/team', player.team.id]">{{
-                                player.team.name
-                            }}</a>
+                            <h3 aria-live="polite">{{ player.name }}</h3>
                         </div>
+                    </div>
+                    <div class="links">
+                        <a [routerLink]="['/team', player.team.id]">{{
+                            player.team.name
+                        }}</a>
+                        <a
+                            [routerLink]="[
+                                '/team',
+                                player.team.id,
+                                'players',
+                                player.playerId,
+                            ]"
+                            >Профиль игрока</a
+                        >
                     </div>
                     <dl class="player-spotlight__stats">
                         <div>
@@ -113,33 +140,32 @@
                             <dd>{{ player.stats.assists }}</dd>
                         </div>
                     </dl>
-                    <div class="player-spotlight__details">
+                    <div class="details">
                         <span
-                            title="Голы и ассисты в последних пяти сыгранных матчах"
+                            title="Голы и передачи в последних пяти сыгранных матчах"
                             >Форма
                             <strong>{{ player.ratings.form }}</strong></span
-                        ><span
-                            title="Рейтинг дисциплины с учётом карточек и дисквалификаций"
+                        >
+                        <span
+                            title="Рейтинг с учётом карточек и дисквалификаций"
                             >Дисциплина
                             <strong>{{ player.ratings.disc }}</strong></span
                         >
                     </div>
                     @if (player.hasLimitedData) {
                         <p class="player-spotlight__limited">
-                            Мало игровой практики — рейтинг предварительный.
+                            Предварительный рейтинг · мало игровой практики
                         </p>
                     }
                 </article>
             }
-            <div class="top-players__ranking">
-                <p class="top-players__instruction">
-                    Выберите игрока — узнайте, кто стоит за цифрами.
-                </p>
-                <div class="top-players__columns" aria-hidden="true">
-                    <span>Игрок / команда</span><span>Голы + пасы</span
+
+            <div class="ranking">
+                <div class="columns" aria-hidden="true">
+                    <span>Игрок / команда</span><span>Гол + пас</span
                     ><span>OVR</span>
                 </div>
-                <ol class="top-players__list">
+                <ol aria-label="Лидеры по OVR">
                     @for (
                         player of players();
                         track player.playerId;
@@ -149,16 +175,12 @@
                             <button
                                 type="button"
                                 class="top-player"
-                                [class.top-player--active]="
-                                    selectedPlayer()?.playerId ===
-                                    player.playerId
-                                "
                                 [attr.aria-pressed]="
                                     selectedPlayer()?.playerId ===
                                     player.playerId
                                 "
                                 [attr.aria-controls]="panelId()"
-                                (mouseenter)="selectPlayer(player.playerId)"
+                                (mouseenter)="previewPlayer(player.playerId)"
                                 (focus)="selectPlayer(player.playerId)"
                                 (click)="
                                     selectPlayer(
@@ -167,39 +189,54 @@
                                     )
                                 "
                             >
-                                <span class="top-player__place"
-                                    ><span class="sr-only">Место </span>0{{
-                                        place + 1
-                                    }}</span
+                                <span class="place"
+                                    ><span class="sr-only">Место </span
+                                    >{{ place + 1 }}</span
                                 >
-                                <span class="top-player__identity"
-                                    ><strong>{{ player.name }}</strong
-                                    ><span
+                                <span class="avatar" aria-hidden="true">
+                                    @if (
+                                        player.photoUrl &&
+                                        !failedPhotoIds().has(player.playerId)
+                                    ) {
+                                        <img
+                                            [src]="getMediaUrl(player.photoUrl)"
+                                            alt=""
+                                            loading="lazy"
+                                            (error)="
+                                                markPhotoAsFailed(
+                                                    player.playerId
+                                                )
+                                            "
+                                        />
+                                    } @else {
+                                        {{ getInitials(player.name) }}
+                                    }
+                                </span>
+                                <span class="player">
+                                    <strong>{{ player.name }}</strong>
+                                    <span
                                         >{{ player.team.name }} ·
                                         {{ player.positionName }}</span
-                                    ></span
-                                >
-                                <span class="top-player__contribution"
-                                    ><span class="sr-only">Голы: </span
+                                    >
+                                </span>
+                                <span class="contributions"
+                                    ><span class="sr-only">Голы </span
                                     >{{ player.stats.goals }}
-                                    <span
-                                        class="top-player__plus"
-                                        aria-hidden="true"
-                                        >+</span
-                                    ><span class="sr-only">, передачи: </span
+                                    <span aria-hidden="true">+</span>
+                                    <span class="sr-only">Передачи </span
                                     >{{ player.stats.assists }}</span
                                 >
-                                <span class="top-player__ovr"
-                                    ><strong>{{ player.ratings.ovr }}</strong
-                                    ><span class="sr-only"> OVR</span></span
+                                <span class="ovr"
+                                    >{{ player.ratings.ovr
+                                    }}<span class="sr-only"> OVR</span></span
                                 >
                             </button>
                         </li>
                     }
                 </ol>
-                <p class="top-players__note">
-                    OVR — общий рейтинг с учётом позиции. Рассчитывается по
-                    протоколам завершённых матчей, а не по голосованию.
+                <p class="note">
+                    OVR — общий рейтинг игрока на его позиции по протоколам
+                    завершённых матчей.
                 </p>
             </div>
         </div>

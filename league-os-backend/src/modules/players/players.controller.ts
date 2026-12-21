@@ -10,6 +10,11 @@ export class PlayersController {
     return this.playersService.getTicker();
   }
 
+  @Get('statistics/tournament/:tournamentId')
+  getStatistics(@Param('tournamentId', ParseIntPipe) tournamentId: number) {
+    return this.playersService.getStatistics(tournamentId);
+  }
+
   @Get('cards/tournament/:tournamentId')
   getTournamentCards(
     @Param('tournamentId', ParseIntPipe) tournamentId: number,

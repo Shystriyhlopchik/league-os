@@ -17,6 +17,9 @@ describe('PlayerLeadersListComponent', () => {
     const leader: PlayerLeaderboardEntry = {
         position: 1,
         value: 3,
+        matches: 6,
+        goals: 3,
+        assists: 0,
         player: { id: 1, name: 'Иван Иванов', photoUrl: null },
         team: { id: 1, name: 'Арман', logoUrl: null },
     };

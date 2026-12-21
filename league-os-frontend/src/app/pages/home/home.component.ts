@@ -1,7 +1,7 @@
+import { NewYearTheme } from '../../shared/new-year-theme.service';
 import { DOCUMENT } from '@angular/common';
 import {
     Component,
-    computed,
     DestroyRef,
     effect,
     HostListener,
@@ -10,23 +10,14 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { catchError, of, shareReplay, switchMap } from 'rxjs';
+import { catchError, of } from 'rxjs';
 import { MatchesSliderComponent } from '../../widgets/matches-slide/matches-slider/matches-slider.component';
-import { StatisticsPreviewComponent } from '../../widgets/statistics-preview/statistics-preview.component';
+import { HomeStatisticsComponent } from '../../widgets/home-statistics/home-statistics.component';
 import { NewsPreviewComponent } from '../../widgets/news-preview/ui/news-preview/news-preview.component';
 import { YandexAdComponent } from '../../widgets/yandex-ad/yandex-ad.component';
-import { StatsSummaryComponent } from '../../widgets/stats-summary/stats-summary.component';
 import { TeamsMapComponent } from '../../widgets/teams-map/teams-map.component';
 import { TournamentsApi } from '../../entities/tournaments/api/tournaments.api';
-import { SelectComponent } from '../../shared/ui/select/select.component';
-import { SelectOption } from '../../shared/ui/select/select-option.model';
-import { StandingsApi } from '../../entities/standings/api/standings.api';
 import { SponsorsComponent } from '../../widgets/sponsors/sponsors.component';
-import { PlayerLeadersListComponent } from '../../widgets/player-leaders-list/player-leaders-list.component';
-import {
-    PLAYER_LEADERBOARD_METRICS,
-    PlayerLeaderboardMetric,
-} from '../../entities/tournaments/model/player-leader.types';
 import { TopPlayersOvrComponent } from '../../widgets/top-players-ovr/top-players-ovr.component';
 import { VideosComponent } from '../../widgets/videos/videos.component';
 
@@ -35,21 +26,20 @@ import { VideosComponent } from '../../widgets/videos/videos.component';
     imports: [
         RouterLink,
         MatchesSliderComponent,
-        StatisticsPreviewComponent,
+        HomeStatisticsComponent,
         NewsPreviewComponent,
         YandexAdComponent,
-        StatsSummaryComponent,
         TeamsMapComponent,
-        SelectComponent,
         SponsorsComponent,
-        PlayerLeadersListComponent,
         TopPlayersOvrComponent,
         VideosComponent,
     ],
     templateUrl: './home.component.html',
-    styleUrl: './home.component.scss',
+    styleUrls: ['./home.component.scss', './winter-scene.scss'],
 })
 export class HomeComponent {
+    readonly newYear = inject(NewYearTheme);
+
     readonly isYardLinePaused = signal(false);
     readonly introSlides = [
         {
@@ -80,49 +70,12 @@ export class HomeComponent {
     private readonly document = inject(DOCUMENT);
     private readonly introPageHidden = signal(this.document.hidden);
     private readonly tournamentsApi = inject(TournamentsApi);
-    private readonly standingsApi = inject(StandingsApi);
-    private readonly activeTournament$ = this.tournamentsApi
-        .getActiveTournament()
-        .pipe(shareReplay({ bufferSize: 1, refCount: true }));
-
-    readonly activeTournament = toSignal(this.activeTournament$, {
-        initialValue: null,
-    });
-
-    readonly tournamentView = toSignal(
-        this.activeTournament$.pipe(
-            switchMap((tournament) =>
-                tournament
-                    ? this.standingsApi.getPublicTournamentView(tournament.id)
-                    : of(null),
-            ),
-            catchError(() => of(null)),
-        ),
+    readonly activeTournament = toSignal(
+        this.tournamentsApi
+            .getActiveTournament()
+            .pipe(catchError(() => of(null))),
         { initialValue: null },
     );
-
-    readonly groups = computed<SelectOption<number>[]>(() => {
-        const stage = this.tournamentView()?.stages.find(
-            (candidate) => candidate.groups.length > 0,
-        );
-
-        return (
-            stage?.groups.map((group) => ({
-                value: group.id,
-                label: group.name,
-            })) ?? []
-        );
-    });
-
-    readonly selectedGroupId = signal<number | null>(null);
-    readonly playerLeaderMetrics: readonly PlayerLeaderboardMetric[] =
-        PLAYER_LEADERBOARD_METRICS;
-    readonly statsTitle = computed(() => {
-        const group = this.groups().find(
-            (option) => option.value === this.selectedGroupId(),
-        );
-        return group ? `Статистика: ${group.label}` : 'Статистика сезона';
-    });
 
     constructor() {
         const view = this.document.defaultView;
@@ -151,13 +104,6 @@ export class HomeComponent {
                 return;
             const timer = view.setTimeout(() => this.stepIntro(1, false), 6500);
             onCleanup(() => view.clearTimeout(timer));
-        });
-        effect(() => {
-            const groups = this.groups();
-            const selectedGroupId = this.selectedGroupId();
-            if (!groups.some((group) => group.value === selectedGroupId)) {
-                this.selectedGroupId.set(groups[0]?.value ?? null);
-            }
         });
     }
 

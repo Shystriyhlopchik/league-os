@@ -3,5 +3,7 @@
 <main id="main-content" tabindex="-1">
     <router-outlet></router-outlet>
 </main>
-<app-footer></app-footer>
+@defer (on immediate) {
+    <app-footer />
+}
 <app-notification-host />

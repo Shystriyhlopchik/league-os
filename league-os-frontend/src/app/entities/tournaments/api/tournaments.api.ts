@@ -5,6 +5,14 @@ import { Observable } from 'rxjs';
 import { Tournament } from '../model/tournaments.model';
 import { TournamentChampion } from '../model/tournament-champion.model';
 
+export interface StatisticsEdition {
+    id: number;
+    name: string;
+    finished: boolean;
+    played: number;
+    goals: number;
+}
+
 @Injectable({
     providedIn: 'root',
 })
@@ -18,6 +26,14 @@ export class TournamentsApi {
 
     getActiveTournament(): Observable<Tournament | null> {
         return this.http.get<Tournament | null>(`${this.apiUrl}/active`);
+    }
+
+    getStatisticsEditions(
+        tournamentId: number,
+    ): Observable<StatisticsEdition[]> {
+        return this.http.get<StatisticsEdition[]>(
+            `${this.apiUrl}/${tournamentId}/statistics-editions`,
+        );
     }
 
     getChampion(tournamentId: number): Observable<TournamentChampion> {

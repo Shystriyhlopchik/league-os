@@ -1,0 +1,251 @@
+<section aria-labelledby="individual-title">
+    <header>
+        <div>
+            <a class="back" routerLink="/" fragment="home-statistics-title">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20 12H4m7-7-7 7 7 7" />
+                </svg>
+                На главную
+            </a>
+            <h1 id="individual-title">
+                Индивидуальная статистика<span>.</span>
+            </h1>
+        </div>
+        @if (selected(); as active) {
+            <label class="edition"
+                >Турнир
+                <select
+                    #edition
+                    [value]="active.id"
+                    (change)="choose(edition.value)"
+                >
+                    @for (e of editions(); track e.id) {
+                        <option [value]="e.id" [selected]="e.id === active.id">
+                            {{ e.name }}
+                        </option>
+                    }
+                </select>
+            </label>
+        }
+    </header>
+    @let results = data();
+    @if (error()) {
+        <div class="state" role="alert">
+            Не удалось загрузить статистику игроков.
+            <button (click)="retry()">Повторить</button>
+        </div>
+    } @else if (loading()) {
+        <p class="state" role="status">Загружаем статистику…</p>
+    } @else if (!selected()) {
+        <p class="state">Нет доступных турниров.</p>
+    } @else if (!results || !results.players.length) {
+        <div class="state" role="status">
+            <h2>Пока нет статистики</h2>
+            <p>
+                Показатели появятся после подтверждения протоколов с участием
+                игроков.
+            </p>
+            <a routerLink="/matches">Расписание матчей</a>
+        </div>
+    } @else {
+        <div class="filters" role="search" aria-label="Поиск и фильтры игроков">
+            <label class="search">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10" cy="10" r="7" />
+                    <path d="m15 15 6 6" />
+                </svg>
+                <input
+                    #query
+                    type="search"
+                    aria-label="Поиск по имени или фамилии"
+                    placeholder="Имя или фамилия"
+                    [value]="search()"
+                    (input)="search.set(query.value); firstPage()"
+                />
+            </label>
+            @if (results.groups.length) {
+                <select
+                    #pool
+                    aria-label="Группа"
+                    [value]="group()"
+                    (change)="chooseGroup(pool.value)"
+                >
+                    <option value="0">Все группы</option>
+                    @for (g of results.groups; track g.id) {
+                        <option [value]="g.id">{{ g.name }}</option>
+                    }
+                </select>
+            }
+            <select
+                class="team-filter"
+                #club
+                aria-label="Команда"
+                [value]="team()"
+                (change)="team.set(+club.value); firstPage()"
+            >
+                <option value="0">Все команды</option>
+                @for (t of teams(); track t.id) {
+                    <option [value]="t.id">{{ t.name }}</option>
+                }
+            </select>
+            <select
+                #role
+                aria-label="Амплуа"
+                [value]="position()"
+                (change)="position.set(role.value); firstPage()"
+            >
+                <option value="">Все амплуа</option>
+                @for (item of positions(); track item[0]) {
+                    <option [value]="item[0]">{{ item[1] }}</option>
+                }
+            </select>
+        </div>
+        <div class="toolbar">
+            <span role="status">
+                Игроков <strong>{{ rows().length }}</strong>
+                @if (filtersActive()) {
+                    из {{ results.players.length }}
+                }
+            </span>
+            @if (filtersActive()) {
+                <button class="reset" (click)="reset()">
+                    Сбросить фильтры
+                </button>
+            }
+            <div class="mobile-sort">
+                <select
+                    #order
+                    aria-label="Сортировать по"
+                    (change)="setSort(order.value)"
+                >
+                    @for (c of columns; track c.key) {
+                        <option [value]="c.key" [selected]="c.key === sort()">
+                            {{ c.label }}
+                        </option>
+                    }
+                </select>
+                <button
+                    (click)="toggleSort(sort())"
+                    [attr.aria-label]="
+                        descending()
+                            ? 'Сортировать по возрастанию'
+                            : 'Сортировать по убыванию'
+                    "
+                >
+                    {{ descending() ? '↓' : '↑' }}
+                </button>
+            </div>
+        </div>
+        @if (group()) {
+            <p class="note">
+                Учтены только матчи выбранной группы. OVR рассчитан за весь
+                турнир.
+            </p>
+        }
+        @if (rows().length) {
+            <table aria-label="Индивидуальная статистика игроков">
+                <thead>
+                    <tr>
+                        <th scope="col" class="rank">№</th>
+                        @for (col of columns; track col.key) {
+                            <th
+                                scope="col"
+                                [class]="col.key"
+                                [class.active]="sort() === col.key"
+                                [attr.aria-sort]="
+                                    sort() === col.key
+                                        ? descending()
+                                            ? 'descending'
+                                            : 'ascending'
+                                        : null
+                                "
+                            >
+                                <button
+                                    [attr.aria-label]="col.label"
+                                    [title]="col.label"
+                                    (click)="toggleSort(col.key)"
+                                >
+                                    {{ col.short }}
+                                    @if (sort() === col.key) {
+                                        <span aria-hidden="true">{{
+                                            descending() ? '↓' : '↑'
+                                        }}</span>
+                                    }
+                                </button>
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (
+                        player of visible();
+                        track player.playerId;
+                        let i = $index
+                    ) {
+                        <tr>
+                            <td class="rank">{{ i + 1 }}</td>
+                            <td class="name">
+                                <a
+                                    [routerLink]="[
+                                        '/team',
+                                        player.team.id,
+                                        'players',
+                                        player.playerId,
+                                    ]"
+                                >
+                                    <app-statistics-image
+                                        [portrait]="true"
+                                        [url]="player.photoUrl"
+                                        [name]="player.name"
+                                    />
+                                    <span
+                                        >{{ player.name
+                                        }}<small>{{
+                                            player.positionName
+                                        }}</small></span
+                                    >
+                                </a>
+                            </td>
+                            <td class="team">
+                                <a [routerLink]="['/team', player.team.id]">
+                                    <app-statistics-image
+                                        [url]="player.team.logoUrl"
+                                        [name]="player.team.name"
+                                    />
+                                    {{ player.team.name }}
+                                </a>
+                            </td>
+                            <td class="ovr" [class.active]="sort() === 'ovr'">
+                                <strong
+                                    ><small>OVR</small>{{ player.ovr }}</strong
+                                >
+                            </td>
+                            @for (m of metrics; track m.key) {
+                                <td
+                                    [class]="'value ' + m.key"
+                                    [class.active]="sort() === m.key"
+                                >
+                                    <small [attr.aria-label]="m.label">{{
+                                        m.short
+                                    }}</small
+                                    >{{ player[m.key] }}
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (rows().length > visible().length) {
+                <button class="more" (click)="more()">
+                    Показать ещё
+                    <span>{{ visible().length }} из {{ rows().length }}</span>
+                </button>
+            }
+        } @else {
+            <div class="state" role="status">
+                <h2>Игроки не найдены</h2>
+                <p>Проверьте фамилию или измените фильтры.</p>
+            </div>
+        }
+    }
+</section>

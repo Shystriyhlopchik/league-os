@@ -1,3 +1,4 @@
+import { NewYearTheme } from './shared/new-year-theme.service';
 import { NotificationHostComponent } from './shared/ui/notification';
 import { Component, inject, OnInit } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
@@ -23,9 +24,11 @@ import { SessionStore } from './entities/user/model/session.store';
     styleUrl: './app.component.scss',
 })
 export class AppComponent implements OnInit {
+    private readonly newYear = inject(NewYearTheme);
     private readonly sessionStore = inject(SessionStore);
 
     ngOnInit(): void {
         this.sessionStore.init();
+        this.newYear.startSync();
     }
 }

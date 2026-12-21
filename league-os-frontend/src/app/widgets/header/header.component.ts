@@ -1,3 +1,4 @@
+import { NewYearTheme } from '../../shared/new-year-theme.service';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
     Component,
@@ -23,6 +24,8 @@ const enum MENU_ICON_LABEL {
     styleUrl: './header.component.scss',
 })
 export class HeaderComponent {
+    readonly newYear = inject(NewYearTheme);
+
     private readonly document = inject(DOCUMENT);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
 

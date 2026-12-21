@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { HeaderComponent } from './header.component';
@@ -8,6 +9,7 @@ describe('Brand header navigation', () => {
         await TestBed.configureTestingModule({
             imports: [HeaderComponent],
             providers: [
+                provideHttpClient(),
                 provideRouter([
                     { path: 'matches', children: [] },
                     { path: 'regulations', children: [] },
@@ -61,6 +63,9 @@ describe('Brand header navigation', () => {
         fixture.detectChanges();
         expect(list.hidden).toBeFalse();
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    });
+    it('does not expose site appearance controls to visitors', () => {
+        expect(fixture.nativeElement.querySelector('[aria-label="Новогоднее оформление"]')).toBeNull();
     });
     it('closes the submenu on an outside click', () => {
         fixture.componentInstance.isAboutOpen.set(true);

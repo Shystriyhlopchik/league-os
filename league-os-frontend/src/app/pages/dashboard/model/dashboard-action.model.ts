@@ -15,6 +15,7 @@ export interface DashboardAction extends DashboardLink {
 export interface DashboardAccess {
     common: boolean;
     league: boolean;
+    tournamentExport: boolean;
     builder: boolean;
     matches: boolean;
     roster: boolean;
@@ -38,6 +39,14 @@ export const dashboardActions: DashboardAction[] = [
         icon: 'calendar',
         title: 'Календарь матчей',
         description: 'Управление календарём, датами, площадками и переносами матчей',
+    },
+    {
+        group: 'Турниры',
+        access: 'tournamentExport',
+        route: '/dashboard/tournament-export',
+        icon: 'download',
+        title: 'Экспорт турнира',
+        description: 'Итоговый отчёт, составы и статистика в Excel',
     },
     {
         group: 'Турниры',
@@ -142,6 +151,14 @@ export const dashboardActions: DashboardAction[] = [
         icon: 'video',
         title: 'Видео лиги',
         description: 'Обложки и ролики ВК на главной странице',
+    },
+    {
+        group: 'Управление сайтом',
+        access: 'admin',
+        route: '/dashboard/site-appearance',
+        icon: 'settings',
+        title: 'Оформление сайта',
+        description: 'Новогоднее оформление для всех посетителей',
     },
     {
         group: 'На сайте лиги',

@@ -87,6 +87,10 @@ describe('Top five player spotlight', () => {
         expect(fixture.nativeElement.textContent).toContain('Дворовая лига');
     });
     it('switches the photo and statistics on hover without reusing the previous portrait', () => {
+        spyOnProperty(
+            fixture.nativeElement.querySelector('.layout'),
+            'clientWidth',
+        ).and.returnValue(1080);
         const firstPhoto = fixture.nativeElement.querySelector(
             '.player-spotlight__photo',
         );
@@ -231,7 +235,9 @@ describe('Top five player spotlight', () => {
         });
         fixture.detectChanges();
         expect(selectedName()).toBe('Игрок 6');
-        expect(api.getTournamentCards).toHaveBeenCalledWith(7);
+        expect(api.getTournamentCards).toHaveBeenCalledWith(7, {
+            previousIfEmpty: true,
+        });
     });
     it('cancels pending requests on tournament changes and destruction', () => {
         let cancelled = 0;
@@ -248,6 +254,79 @@ describe('Top five player spotlight', () => {
         fixture.destroy();
         expect(cancelled).toBe(2);
     });
+    it('labels the previous edition and keeps the full ranking on the same source', () => {
+        api.getTournamentCards.and.returnValue(
+            of({
+                ...response,
+                tournamentId: 4,
+                tournamentName: 'Летняя лига',
+                players: [makePlayer(2), makePlayer(0)],
+            }),
+        );
+        fixture.componentInstance.reload();
+        fixture.detectChanges();
+        expect(
+            fixture.nativeElement.querySelector('header p').textContent,
+        ).toContain('Прошлый турнир');
+        expect(
+            fixture.nativeElement.querySelector('header p').textContent,
+        ).toContain('Летняя лига');
+        expect(
+            fixture.nativeElement
+                .querySelector('header a')
+                .getAttribute('href'),
+        ).toBe('/players?previousIfEmpty=true');
+        expect(rows().length).toBe(2);
+        expect(selectedName()).toBe('Игрок 3');
+        expect(
+            fixture.nativeElement.querySelector('a[href="/team/12/players/3"]'),
+        ).not.toBeNull();
+        rows()[1].click();
+        fixture.detectChanges();
+        expect(
+            fixture.nativeElement.querySelector('a[href="/team/10/players/1"]'),
+        ).not.toBeNull();
+    });
+    it('shows initials for missing and broken portraits in the ranking', () => {
+        expect(rows()[2].querySelector('.avatar')!.textContent!.trim()).toBe(
+            'И3',
+        );
+        rows()[0].querySelector('img')!.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(rows()[0].querySelector('.avatar')!.textContent!.trim()).toBe(
+            'И1',
+        );
+        expect(rows()[1].querySelector('img')).not.toBeNull();
+        expect(selectedName()).toBe('Игрок 1');
+    });
+    it('fits long names and large scores on phone, tablet and desktop', () => {
+        const root = fixture.nativeElement as HTMLElement;
+        const player = makePlayer(0);
+        fixture.componentInstance.players.set([
+            {
+                ...player,
+                name: 'Константин Константинопольский',
+                team: {
+                    ...player.team,
+                    name: 'Футбольный клуб Северного квартала',
+                },
+                stats: { ...player.stats, goals: 100, assists: 101 },
+            },
+        ]);
+        fixture.detectChanges();
+        for (const width of [273, 343, 440, 760, 1240]) {
+            root.style.width = width + 'px';
+            const card = root.querySelector<HTMLElement>('.player-spotlight')!;
+            expect(root.scrollWidth).toBeLessThanOrEqual(width);
+            expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+            expect(rows()[0].scrollWidth).toBeLessThanOrEqual(
+                rows()[0].clientWidth,
+            );
+            expect(
+                rows()[0].getBoundingClientRect().height,
+            ).toBeGreaterThanOrEqual(44);
+        }
+    });
     it('keeps existing team and full-rating links', () => {
         expect(
             fixture.nativeElement.querySelector('a[href="/players"]'),
@@ -262,11 +341,14 @@ describe('Top five player spotlight', () => {
         } as MediaQueryList);
         const panel: HTMLElement =
             fixture.nativeElement.querySelector('.player-spotlight');
+        spyOnProperty(panel.parentElement!, 'clientWidth').and.returnValue(340);
         spyOn(panel, 'getBoundingClientRect').and.returnValue({
             top: -200,
         } as DOMRect);
         const scroll = spyOn(panel, 'scrollIntoView');
         rows()[1].dispatchEvent(new MouseEvent('click', { detail: 1 }));
+        fixture.detectChanges();
+        rows()[3].dispatchEvent(new MouseEvent('mouseenter'));
         fixture.detectChanges();
         expect(selectedName()).toBe('Игрок 2');
         expect(scroll).toHaveBeenCalledWith({
