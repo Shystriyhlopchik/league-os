@@ -120,11 +120,29 @@ describe('Video management', () => {
             jasmine.objectContaining({
                 title: 'Матч',
                 status: 'draft',
+                autoMatch: true,
                 coverUrl: null,
             }),
         );
         expect(component.editorOpen()).toBeFalse();
         expect(TestBed.inject(NotificationService).visible().at(-1)?.title).toContain('Черновик сохранён');
+    });
+    it('keeps manual selection and supports leaving a recording unlinked', async () => {
+        const fixture = await setup();
+        const component = fixture.componentInstance;
+        await component.create();
+        component.form.patchValue({
+            title: '4 тур, Арман — Дизель',
+            source: 'https://vk.com/video-1_2',
+            tournamentId: 7,
+            matchId: 9,
+        });
+        await component.save();
+        expect(api.save).toHaveBeenCalledWith(
+            2, null, jasmine.objectContaining({ autoMatch: false, matchId: 9 }),
+        );
+        await component.edit(component.page().items[0]);
+        expect(component.form.controls.autoMatch.value).toBeFalse();
     });
     it('keeps form contents and explains server errors', async () => {
         const fixture = await setup();

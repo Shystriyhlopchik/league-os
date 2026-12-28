@@ -1,0 +1,158 @@
+:host {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    color: var(--brand-concrete);
+    background: var(--brand-surface);
+    border: 1px solid var(--brand-border);
+    font: 14px/1.45 var(--brand-body-font);
+}
+header,
+footer,
+.controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+header,
+footer {
+    padding: 16px 20px;
+}
+header,
+article {
+    border-bottom: 1px solid var(--brand-border);
+}
+footer {
+    border-top: 1px solid var(--brand-border);
+}
+h2,
+h3,
+p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+h2 {
+    font: 600 32px/1 var(--brand-display-font);
+}
+h3 {
+    font-size: 16px;
+}
+p,
+small,
+span {
+    font-size: 13px;
+    color: var(--brand-muted);
+}
+.content {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(360px, 2fr);
+    min-height: 240px;
+}
+section,
+.events {
+    padding: 20px;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+section p {
+    margin-top: 12px;
+}
+.events {
+    max-height: 58dvh;
+    background: var(--brand-asphalt);
+}
+article {
+    padding: 12px 0;
+}
+label {
+    display: block;
+    overflow-wrap: anywhere;
+    margin-bottom: 8px;
+    font-weight: 600;
+}
+label small {
+    display: block;
+}
+b {
+    color: var(--brand-accent);
+    margin-right: 5px;
+}
+button,
+input {
+    font: 600 13px var(--brand-body-font);
+    color: inherit;
+    background: var(--brand-surface);
+    border: 1px solid var(--brand-border);
+    min-height: 38px;
+    min-width: 38px;
+    padding: 0 10px;
+}
+button {
+    cursor: pointer;
+}
+button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+button:enabled:hover,
+:focus-visible {
+    outline: 1px solid var(--brand-accent);
+}
+input {
+    flex: 1;
+    min-width: 0;
+    font: 16px monospace;
+}
+[aria-invalid="true"] {
+    border-color: #ff8585;
+}
+[role="alert"] {
+    color: #ff8585;
+}
+.save {
+    color: var(--brand-asphalt);
+    background: var(--brand-accent);
+    flex-shrink: 0;
+}
+@media (max-width: 760px) {
+    header,
+    footer,
+    section,
+    .events {
+        padding: 10px;
+    }
+    header p {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        max-width: 65vw;
+    }
+    h2 {
+        font-size: 24px;
+    }
+    .content {
+        display: flex;
+        flex-direction: column;
+        min-height: 360px;
+    }
+    section {
+        flex-shrink: 0;
+    }
+    app-vk-broadcast {
+        max-width: 48dvh;
+        margin: auto;
+    }
+    section p {
+        margin-top: 6px;
+        font-size: 12px;
+    }
+    .controls {
+        gap: 4px;
+    }
+    button,
+    input {
+        padding: 0 6px;
+    }
+}

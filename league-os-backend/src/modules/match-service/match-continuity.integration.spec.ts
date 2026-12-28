@@ -38,6 +38,11 @@ import { MatchResultResolver } from '../matches/match-result.resolver';
 import { TournamentLifecycleService } from '../tournaments/tournament-lifecycle.service';
 import { TournamentLifecycleStatus } from '../tournaments/enums/tournament-lifecycle-status.enum';
 import { TournamentApplicationsService } from '../registrations/tournament-applications.service';
+import {
+  ApplicationRevisionEntity,
+  TournamentApplicationEntity,
+  TournamentRosterPlayerEntity,
+} from '../registrations/entities/registration.entity';
 import { MatchRoundType } from '../matches/enums/match-round-type.enum';
 import { MatchEventType } from '../match-events/enums/match-event-type.enum';
 import { StandingsService } from '../standings/standings.service';
@@ -135,7 +140,7 @@ integration('Match continuity on disposable PostgreSQL', () => {
       ),
       new MatchResultResolver(),
       db,
-      {} as never,
+      new TournamentApplicationsService(db, {} as never, {} as never),
       {} as never,
       new StandingsService(r(StandingEntity), r(MatchEntity), r(TournamentStageEntity),
         r(TournamentGroupEntity), r(TournamentStageParticipantEntity), r(TournamentTeamEntity),
@@ -367,6 +372,76 @@ integration('Match continuity on disposable PostgreSQL', () => {
     await Promise.all([service.command(match.id, command('sign', revision), actor.id),
       service.command(second.id, command('sign', secondRevision), actor.id)]);
     expect((await context.rows()).find((r) => r.teamId === home.id)).toMatchObject({ played: 2, wins: 2, points: 6 });
+  });
+
+  it('uses the submitted match lineup for a manual goal and assist after a squad change', async () => {
+    await groupFixture();
+    const roster = await db.getRepository(MatchRosterEntity).findOneByOrFail({
+      matchId: match.id, teamId: home.id,
+    });
+    await db.getRepository(MatchRosterEntity).update(roster.id, { isSubmitted: true });
+    const [assistant, extra] = await db.getRepository(PlayerEntity).save(
+      ['Assistant', 'Extra'].map(firstName => ({ firstName, lastName: 'Test', slug: randomUUID() })),
+    );
+    const community = (await db.getRepository(CommunityEntity).find())[0];
+    const links = db.getRepository(TeamPlayerEntity);
+    if (!await links.findOneBy({ teamId: home.id, playerId: player.id }))
+      await links.save({ communityId: community.id, teamId: home.id, playerId: player.id });
+    const former = await links.save({
+      communityId: community.id, teamId: home.id, playerId: assistant.id, isActive: false,
+    });
+    await links.save({ communityId: community.id, teamId: home.id, playerId: extra.id });
+    await db.getRepository(MatchRosterPlayerEntity).save({
+      matchRosterId: roster.id, playerId: assistant.id, teamPlayerId: former.id,
+    });
+    const check = await service.getRosterCheck(match.id);
+    expect(check.homeRoster.map(p => p.id)).toContain(assistant.id);
+    const dto = { teamId: home.id, eventType: MatchEventType.GOAL, playerId: player.id,
+      assistPlayerId: assistant.id, half: 1, minute: 2 };
+    await expect(service.createManualEvent(match.id, dto)).resolves.toMatchObject(dto);
+    await expect(service.createManualEvent(match.id, { ...dto, assistPlayerId: extra.id }))
+      .rejects.toThrow('Ассистент');
+    await expect(service.createManualEvent(match.id, { ...dto, playerId: extra.id }))
+      .rejects.toThrow('Автор');
+    await expect(service.createManualEvent(match.id, { ...dto, teamId: away.id }))
+      .rejects.toThrow('Ассистент');
+    expect(await service.findManualEvents(match.id)).toHaveLength(1);
+  });
+
+  it('uses the tournament list before submission and never substitutes an unregistered teammate', async () => {
+    await groupFixture();
+    const tournamentId = match.tournamentId;
+    const teamId = home.id;
+    const key = { tournamentId, teamId };
+    await db.getRepository(TournamentEntity).update(tournamentId, { registrationRequired: true });
+    await db.getRepository(MatchRosterEntity).update(
+      { matchId: match.id, teamId }, { isSubmitted: false, isApproved: false },
+    );
+    const community = (await db.getRepository(CommunityEntity).find())[0];
+    const players = await db.getRepository(PlayerEntity).save(
+      ['Scorer', 'Assistant', 'Unregistered'].map(firstName => ({
+        firstName, lastName: 'Test', slug: randomUUID(),
+      })),
+    );
+    const members = await db.getRepository(TeamPlayerEntity).save(players.map((p, index) => ({
+      communityId: community.id, teamId, playerId: p.id, isActive: index !== 1,
+    })));
+    const team = await db.getRepository(TournamentTeamEntity).findOneByOrFail(key);
+    const application = await db.getRepository(TournamentApplicationEntity).save(key);
+    const revision = await db.getRepository(ApplicationRevisionEntity).save({
+      applicationId: application.id, version: 1, createdByUserId: actor.id, snapshot: {}, policy: {},
+    });
+    await db.getRepository(TournamentRosterPlayerEntity).save(members.slice(0, 2).map(member => ({
+      ...key, tournamentTeamId: team.id, teamPlayerId: member.id, playerId: member.playerId,
+      revisionId: revision.id, isCaptain: false,
+    })));
+    const check = await service.getRosterCheck(match.id);
+    expect(check.homeRoster.map(p => p.id)).toEqual([players[0].id, players[1].id]);
+    const dto = { teamId, eventType: MatchEventType.GOAL, playerId: players[0].id,
+      assistPlayerId: players[1].id, half: 1, minute: 2 };
+    await expect(service.createManualEvent(match.id, dto)).resolves.toMatchObject(dto);
+    await expect(service.createManualEvent(match.id, { ...dto, assistPlayerId: players[2].id }))
+      .rejects.toThrow('Ассистент');
   });
 
   it('signs a regular manually entered protocol, counts own goals, and deduplicates event retries', async () => {

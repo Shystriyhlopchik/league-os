@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -27,6 +29,7 @@ describe('MatchesPageComponent', () => {
         await TestBed.configureTestingModule({
             imports: [MatchesPageComponent],
             providers: [
+                provideHttpClient(), provideHttpClientTesting(),
                 { provide: MatchApi, useValue: matchApi },
                 { provide: TournamentsApi, useValue: tournamentsApi },
                 { provide: Router, useValue: router },

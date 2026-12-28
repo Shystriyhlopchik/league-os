@@ -18,6 +18,7 @@ import {
 } from '../../../../entities/match/model/match-protocol.types';
 import { cardTier } from '../../../../entities/player-card/model/card-tier';
 import { MatchViewProtocolStore } from '../../model/match-view-protocol.store';
+import { MatchPlayerComponent } from '../../../../entities/video/match-player.component';
 import {
     arrangeMarkers,
     eventIcon,
@@ -37,8 +38,8 @@ const positions: Record<string, string> = {
 
 @Component({
     selector: 'app-match-view-protocol-page',
+    imports: [DatePipe, NgTemplateOutlet, RouterLink, MatchPlayerComponent],
     providers: [MatchViewProtocolStore],
-    imports: [DatePipe, NgTemplateOutlet, RouterLink],
     templateUrl: './match-view-protocol-page.component.html',
     styleUrls: ['./match-view-protocol-page.component.scss', './timeline.scss'],
 })
@@ -186,7 +187,7 @@ export class MatchViewProtocolPageComponent {
         }, 2600);
     }
 
-    private stop() {
+    protected stop() {
         clearInterval(this.timer);
         this.playing.set(false);
     }

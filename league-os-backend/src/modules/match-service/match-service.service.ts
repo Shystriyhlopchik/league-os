@@ -1134,26 +1134,7 @@ export class MatchServiceService {
       throw new BadRequestException('Автор и ассистент не могут совпадать');
     }
 
-    const participantIds = [dto.playerId, dto.assistPlayerId].filter(
-      (id): id is number => Boolean(id),
-    );
-
-    if (participantIds.length) {
-      const teamPlayersCount = await this.teamPlayerRepository
-        .createQueryBuilder('teamPlayer')
-        .where('teamPlayer.team_id = :teamId', { teamId: dto.teamId })
-        .andWhere('teamPlayer.player_id IN (:...participantIds)', {
-          participantIds,
-        })
-        .andWhere('teamPlayer.isActive = true')
-        .getCount();
-
-      if (teamPlayersCount !== participantIds.length) {
-        throw new BadRequestException(
-          'Игрок не входит в состав выбранной команды',
-        );
-      }
-    }
+    await this.assertManualEventParticipants(match, dto);
 
     const event = this.matchEventRepository.create({
       matchId,
@@ -2246,17 +2227,54 @@ export class MatchServiceService {
     await manager.getRepository(MatchEntity).save(match);
   }
 
-  private async findTeamRoster(
+  // The event picker and the write path must agree even after a transfer.
+  private hasMatchLineup(
+    roster: MatchRosterEntity | null | undefined,
+  ): roster is MatchRosterEntity {
+    return !!(roster?.isSubmitted || roster?.isApproved);
+  }
+
+  private async assertManualEventParticipants(
+    match: MatchEntity,
+    dto: CreateManualMatchEventDto,
+  ): Promise<void> {
+    const ids = [dto.playerId, dto.assistPlayerId].filter(
+      (id): id is number => id != null,
+    );
+    if (!ids.length) return;
+
+    const roster = await this.matchRosterRepository.findOne({
+      where: { matchId: match.id, teamId: dto.teamId },
+    });
+    const lineup = this.hasMatchLineup(roster);
+    const players = lineup
+      ? await this.matchRosterPlayerRepository.find({
+          select: { playerId: true },
+          where: { matchRosterId: roster.id, playerId: In(ids) },
+        })
+      : await this.findTeamCandidates(match, dto.teamId);
+    const allowed = new Set(players.map((p) => p.playerId));
+    const source = lineup ? 'заявку на матч' : 'состав команды на турнир';
+    if (dto.playerId != null && !allowed.has(dto.playerId)) {
+      throw new BadRequestException(`Автор события не входит в ${source}`);
+    }
+    if (dto.assistPlayerId != null && !allowed.has(dto.assistPlayerId)) {
+      throw new BadRequestException(`Ассистент не входит в ${source}`);
+    }
+  }
+
+  private async findTeamCandidates(
     match: MatchEntity,
     teamId: number,
-  ): Promise<MatchRosterPlayerDto[]> {
+  ): Promise<TeamPlayerEntity[]> {
     const approvedRoster = await this.tournamentApplications.matchRoster(
       match.tournamentId,
       teamId,
+      this.transactionManager,
     );
-    const teamPlayers =
+    return (
       approvedRoster ??
-      (await this.teamPlayerRepository
+      this.teamPlayerRepository
         .createQueryBuilder('teamPlayer')
         .leftJoinAndSelect('teamPlayer.player', 'player')
         .where('teamPlayer.team_id = :teamId', { teamId })
@@ -2264,8 +2282,15 @@ export class MatchServiceService {
         .andWhere('player.isActive = true')
         .orderBy('teamPlayer.isCaptain', 'DESC')
         .addOrderBy('teamPlayer.shirtNumber', 'ASC')
-        .getMany());
+        .getMany()
+    );
+  }
 
+  private async findTeamRoster(
+    match: MatchEntity,
+    teamId: number,
+  ): Promise<MatchRosterPlayerDto[]> {
+    const teamPlayers = await this.findTeamCandidates(match, teamId);
     const playerIds = teamPlayers.map((teamPlayer) => teamPlayer.playerId);
 
     const [statsByPlayerId, disciplineByPlayerId] = await Promise.all([
@@ -2376,10 +2401,10 @@ export class MatchServiceService {
     const awaySavedRoster = savedRosterByTeamId.get(match.awayTeamId);
     const [homeRoster, awayRoster, matchRules, knockoutTie] = await Promise.all(
       [
-        homeSavedRoster?.isSubmitted
+        this.hasMatchLineup(homeSavedRoster)
           ? this.findSubmittedTeamRoster(match, homeSavedRoster)
           : this.findTeamRoster(match, match.homeTeamId),
-        awaySavedRoster?.isSubmitted
+        this.hasMatchLineup(awaySavedRoster)
           ? this.findSubmittedTeamRoster(match, awaySavedRoster)
           : this.findTeamRoster(match, match.awayTeamId),
         this.getEffectiveMatchRules(

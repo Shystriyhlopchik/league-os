@@ -1,4 +1,7 @@
-import { ConfirmDialogService, NotificationService } from '../../shared/ui/notification';
+import {
+    ConfirmDialogService,
+    NotificationService,
+} from '../../shared/ui/notification';
 import {
     afterNextRender,
     ChangeDetectionStrategy,
@@ -29,8 +32,18 @@ import {
     VideoPage,
 } from '../../entities/video/video.api';
 import { VideoPlayerComponent } from '../../entities/video/video-player.component';
+import { EventMark } from '../../entities/video/event-marks';
+import { VideoMarksDialogComponent } from './video-marks-dialog.component';
+import { programme, Slot } from '../../entities/video/tv-schedule';
+import { VkBroadcastComponent } from '../../entities/video/vk-broadcast.component';
 
 const emptyForm = {
+    autoMatch: true,
+    category: 'Запись',
+    durationSec: null as number | null,
+    tvOrder: null as number | null,
+    startsAt: '',
+    isLive: false,
     title: '',
     source: '',
     status: 'draft' as 'draft' | 'published',
@@ -43,7 +56,13 @@ const emptyForm = {
 @Component({
     selector: 'app-videos-management',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ReactiveFormsModule, RouterLink, DatePipe, DialogModule],
+    imports: [
+        ReactiveFormsModule,
+        RouterLink,
+        DatePipe,
+        DialogModule,
+        VkBroadcastComponent,
+    ],
     templateUrl: './videos-management.component.html',
     styleUrl: './videos-management.component.scss',
 })
@@ -64,6 +83,38 @@ export class VideosManagementComponent {
     private optionsRequest = 0;
     readonly communities = signal<Community[]>([]);
     readonly communityId = signal<number | null>(null);
+    readonly previewSlots = signal<Slot[] | null>(null);
+    readonly checking = signal<PublicVideo | null>(null);
+    readonly measured = signal<number | null>(null);
+    private previewRequest = 0;
+    async toggleSchedule() {
+        const id = this.communityId();
+        if (!id) return;
+        const token = ++this.previewRequest;
+        if (this.previewSlots()) {
+            this.previewSlots.set(null);
+            return;
+        }
+        try {
+            const data = await firstValueFrom(this.api.channel(id));
+            if (token === this.previewRequest)
+                this.previewSlots.set(
+                    programme(data.items, data.serverTime, 8),
+                );
+        } catch (error) {
+            if (token === this.previewRequest) this.showError(error);
+        }
+    }
+    checkDuration() {
+        this.measured.set(null);
+        const saved = this.page().items.find((v) => v.id === this.editingId());
+        this.checking.set(this.checking() ? null : (saved ?? null));
+    }
+    applyDuration(seconds: number) {
+        this.form.controls.durationSec.setValue(seconds);
+        this.form.markAsDirty();
+        this.checking.set(null);
+    }
     readonly page = signal<VideoPage>({
         items: [],
         total: 0,
@@ -81,6 +132,24 @@ export class VideosManagementComponent {
     readonly coverPreview = signal<string | null>(null);
     readonly error = signal('');
     readonly form = this.fb.group({
+        autoMatch: this.fb.nonNullable.control(true),
+        category: this.fb.nonNullable.control('Запись', [
+            Validators.required,
+            Validators.maxLength(32),
+            Validators.pattern(/\S/),
+        ]),
+        durationSec: this.fb.control<number | null>(null, [
+            Validators.min(1),
+            Validators.max(86400),
+            Validators.pattern(/^\d+$/),
+        ]),
+        tvOrder: this.fb.control<number | null>(null, [
+            Validators.min(0),
+            Validators.max(9999),
+            Validators.pattern(/^\d+$/),
+        ]),
+        startsAt: this.fb.nonNullable.control(''),
+        isLive: this.fb.nonNullable.control(false),
         title: this.fb.nonNullable.control('', [
             Validators.required,
             Validators.maxLength(180),
@@ -132,6 +201,8 @@ export class VideosManagementComponent {
         await this.loadCommunity(Number(select.value));
     }
     private async loadCommunity(id: number) {
+        ++this.previewRequest;
+        this.previewSlots.set(null);
         this.loading.set(true);
         this.error.set('');
         this.resetEditor();
@@ -161,6 +232,8 @@ export class VideosManagementComponent {
     }
     async loadPage(page: number) {
         if (!this.communityId() || this.loading()) return;
+        ++this.previewRequest;
+        this.previewSlots.set(null);
         this.loading.set(true);
         this.error.set('');
         try {
@@ -176,6 +249,9 @@ export class VideosManagementComponent {
     async create() {
         if (!(await this.canLeave())) return;
         this.resetEditor();
+        if (this.page().homeCount >= 8) {
+            this.form.controls.showOnHome.setValue(false);
+        }
         this.error.set('');
         this.editorOpen.set(true);
         this.focusEditor();
@@ -188,6 +264,16 @@ export class VideosManagementComponent {
         this.coverUrl.set(video.coverUrl);
         this.coverPreview.set(video.coverUrl);
         this.form.reset({
+            autoMatch: false,
+            category: video.category ?? 'Запись',
+            durationSec: video.durationSec ?? null,
+            tvOrder: video.tvOrder ?? null,
+            startsAt: video.startsAt
+                ? new Date(Date.parse(video.startsAt) + 10800000)
+                      .toISOString()
+                      .slice(0, 19)
+                : '',
+            isLive: video.isLive ?? false,
             title: video.title,
             source: video.embedUrl,
             status: video.status,
@@ -201,12 +287,14 @@ export class VideosManagementComponent {
         void this.loadOptions(video.tournamentId);
     }
     async cancel() {
-        if ((await this.canLeave())) {
+        if (await this.canLeave()) {
             this.resetEditor();
             this.error.set('');
         }
     }
     private resetEditor() {
+        this.checking.set(null);
+        this.measured.set(null);
         ++this.optionsRequest;
         this.optionsLoading.set(false);
         this.revokePreview();
@@ -261,10 +349,25 @@ export class VideosManagementComponent {
         this.form.markAllAsTouched();
         this.error.set('');
         if (this.form.invalid) {
-            this.error.set('Проверьте название, ссылку ВК и порядок показа.');
+            this.error.set(
+                'Проверьте название, ссылку ВК, рубрику, длительность и порядок показа.',
+            );
             return;
         }
         const value = this.form.getRawValue();
+        if ((value.tvOrder !== null || value.startsAt) && !value.durationSec) {
+            this.error.set('Для эфира нужна длительность в секундах.');
+            return;
+        }
+        if (
+            (value.startsAt && value.tvOrder !== null) ||
+            (value.isLive && !value.startsAt)
+        ) {
+            this.error.set(
+                'Укажите либо номер в цикле, либо дату показа. Для прямого эфира обязательна дата.',
+            );
+            return;
+        }
         if (value.status === 'published' && !this.file && !this.coverUrl()) {
             this.error.set('Для публикации нужна обложка.');
             return;
@@ -278,19 +381,30 @@ export class VideosManagementComponent {
                 this.coverUrl.set(cover.url);
                 this.file = null;
             }
-            await firstValueFrom(
+            const saved = await firstValueFrom(
                 this.api.save(this.communityId()!, this.editingId(), {
                     ...value,
+                    autoMatch: value.autoMatch && !value.matchId,
+                    startsAt: value.startsAt
+                        ? new Date(value.startsAt + '+03:00').toISOString()
+                        : null,
                     title: value.title.trim(),
                     source: value.source.trim(),
                     coverUrl: this.coverUrl(),
                 }),
             );
             this.resetEditor();
+            const published = value.status === 'published';
+            const detail = saved.matchId
+                ? published
+                    ? `Запись доступна в протоколе матча №${saved.matchId}.`
+                    : `Выбран матч №${saved.matchId}. Видео появится в протоколе после публикации.`
+                : value.autoMatch
+                  ? 'Однозначного совпадения нет. Матч можно выбрать вручную через «Изменить».'
+                  : 'Видео сохранено без привязки к матчу.';
             this.notifications.success(
-                value.status === 'published'
-                    ? 'Видео опубликовано. Изменения появятся на главной после её обновления.'
-                    : 'Черновик сохранён. Проверьте плеер перед публикацией.',
+                published ? 'Видео опубликовано' : 'Черновик сохранён',
+                { detail },
             );
             await this.loadPage(1);
         } catch (error) {
@@ -302,9 +416,10 @@ export class VideosManagementComponent {
     async archive(video: Video) {
         if (
             !(await this.confirmation.confirm(
-                 `Убрать видео «${video.title}» из публикаций и списка? Файл в ВК останется.`,
-                 'Убрать видео', true,
-             ))
+                `Убрать видео «${video.title}» из публикаций и списка? Файл в ВК останется.`,
+                'Убрать видео',
+                true,
+            ))
         )
             return;
         this.saving.set(true);
@@ -314,7 +429,9 @@ export class VideosManagementComponent {
                 this.api.archive(this.communityId()!, video.id),
             );
             if (this.editingId() === video.id) this.resetEditor();
-            this.notifications.success('Видео убрано в архив', { detail: 'Ролик ВК и обложка не удалены.' });
+            this.notifications.success('Видео убрано в архив', {
+                detail: 'Ролик ВК и обложка не удалены.',
+            });
             await this.loadPage(1);
         } catch (error) {
             this.showError(error);
@@ -322,6 +439,29 @@ export class VideosManagementComponent {
             this.saving.set(false);
         }
     }
+    editMarks(video: Video) {
+        this.checking.set(null);
+        const ref = this.dialog.open<EventMark[]>(VideoMarksDialogComponent, {
+            data: video,
+            viewContainerRef: this.viewContainerRef,
+            width: '1160px',
+            maxWidth: 'calc(100vw - 24px)',
+            ariaLabelledBy: 'marks-heading',
+            disableClose: true,
+            restoreFocus: true,
+        });
+        ref.closed.subscribe((marks) => {
+            if (!marks) return;
+            this.page.update((p) => ({
+                ...p,
+                items: p.items.map((v) =>
+                    v.id === video.id ? { ...v, marks } : v,
+                ),
+            }));
+            this.notifications.success('Отметки событий сохранены');
+        });
+    }
+
     preview(video: PublicVideo) {
         this.player?.close();
         this.player = this.dialog.open(VideoPlayerComponent, {
@@ -338,7 +478,11 @@ export class VideosManagementComponent {
             !this.saving() &&
             (!this.editorOpen() ||
                 !this.form.dirty ||
-                this.confirmation.confirm('Выйти без сохранения изменений видео?', 'Выйти без сохранения', true))
+                this.confirmation.confirm(
+                    'Выйти без сохранения изменений видео?',
+                    'Выйти без сохранения',
+                    true,
+                ))
         );
     }
     @HostListener('window:beforeunload', ['$event']) beforeUnload(

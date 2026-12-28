@@ -158,6 +158,10 @@ export const routes: Routes = [
             ),
     },
     {
+        path: 'tv',
+        loadComponent: () => import('./pages/tv/tv.component').then(m=>m.TvComponent),
+    },
+    {
         path: 'matches',
         loadComponent: () =>
             import('./pages/matches/matches-page.component').then(

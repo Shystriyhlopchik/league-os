@@ -3,10 +3,9 @@ import { NotificationHostComponent } from './shared/ui/notification';
 import { Component, inject, OnInit } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { HeaderComponent } from './widgets/header/header.component';
-import { HomeComponent } from './features/home/home.component';
+import { MiniTvComponent } from './widgets/videos/mini-tv.component';
+import { TvPlayback } from './entities/video/tv-playback.service';
 import { FooterComponent } from './widgets/footer/footer.component';
-import { BreadcrumbsComponent } from './shared/components/breadcrumbs/breadcrumbs.component';
-import { MainComponent } from './features/main/main.component';
 import { SessionStore } from './entities/user/model/session.store';
 
 @Component({
@@ -15,15 +14,14 @@ import { SessionStore } from './entities/user/model/session.store';
         RouterOutlet,
         NotificationHostComponent,
         HeaderComponent,
-        HomeComponent,
+        MiniTvComponent,
         FooterComponent,
-        BreadcrumbsComponent,
-        MainComponent,
     ],
     templateUrl: './app.component.html',
     styleUrl: './app.component.scss',
 })
 export class AppComponent implements OnInit {
+    readonly tv = inject(TvPlayback);
     private readonly newYear = inject(NewYearTheme);
     private readonly sessionStore = inject(SessionStore);
 

@@ -55,6 +55,64 @@ describe('Community videos', () => {
     };
     service = new VideosService(db, access);
   });
+  describe('recording event marks', () => {
+    const save = (second: number) =>
+      service.saveMarks(
+        2,
+        1,
+        { matchId: 45, marks: [{ eventId: 11, second }] },
+        actor,
+      );
+    beforeEach(() => {
+      repo.findOneBy.mockResolvedValue({ matchId: 45, durationSec: 90 });
+      repo.countBy.mockResolvedValue(1);
+      repo.delete = jest.fn();
+      repo.insert = jest.fn();
+    });
+    it('saves the actual second, including zero, for one recording', async () => {
+      expect(await save(0)).toEqual([{ eventId: 11, second: 0 }]);
+      expect(repo.findOneBy).toHaveBeenCalledWith({ id: 1, communityId: 2 });
+      expect(repo.countBy).toHaveBeenCalledWith({
+        matchId: 45,
+        isCancelled: false,
+        id: expect.anything(),
+      });
+      expect(repo.delete).toHaveBeenCalledWith({ videoId: 1 });
+      expect(repo.insert).toHaveBeenCalledWith([
+        { videoId: 1, eventId: 11, second: 0 },
+      ]);
+    });
+    it('clears only the selected recording', async () => {
+      await service.saveMarks(2, 1, { matchId: 45, marks: [] }, actor);
+      expect(repo.delete).toHaveBeenCalledWith({ videoId: 1 });
+      expect(repo.insert).not.toHaveBeenCalled();
+    });
+    it.each([-1, 0.1, 90, 91])(
+      'rejects invalid second %s before deleting marks',
+      async (second) => {
+        await expect(save(second)).rejects.toBeInstanceOf(BadRequestException);
+        expect(repo.delete).not.toHaveBeenCalled();
+      },
+    );
+    it('rejects cancelled or foreign events', async () => {
+      repo.countBy.mockResolvedValue(0);
+      await expect(save(5)).rejects.toBeInstanceOf(BadRequestException);
+      expect(repo.delete).not.toHaveBeenCalled();
+    });
+    it.each([{ matchId: 46 }, { matchId: 45, isLive: true }])(
+      'requires a recording of the requested match %j',
+      async (video) => {
+        repo.findOneBy.mockResolvedValue(video);
+        await expect(save(5)).rejects.toBeInstanceOf(ConflictException);
+        expect(repo.delete).not.toHaveBeenCalled();
+      },
+    );
+    it('checks community permissions before writing', async () => {
+      access.assertAccess.mockRejectedValue(new ForbiddenException());
+      await expect(save(5)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(repo.delete).not.toHaveBeenCalled();
+    });
+  });
   it('public home defaults to the active default community and caps at eight', async () => {
     await service.publicVideos(new VideosQuery());
     expect(community.findOneBy).toHaveBeenCalledWith({
@@ -67,6 +125,60 @@ describe('Community videos', () => {
         take: 8,
       }),
     );
+  });
+  it('scopes the channel to all published videos in an active community', async () => {
+    const result = await service.channel({
+      ...new VideosQuery(),
+      communityId: 2,
+    });
+    expect(community.findOneBy).toHaveBeenCalledWith({ id: 2, isActive: true });
+    expect(repo.find.mock.calls[0][0].where).toEqual({
+      communityId: 2,
+      status: 'published',
+    });
+    expect(result.serverTime).toEqual(expect.any(Number));
+  });
+  it.each([
+    { tvOrder: 0 },
+    { isLive: true, durationSec: 30 },
+    { tvOrder: 1, durationSec: 30, startsAt: '2026-12-24T11:00:00Z' },
+  ])('rejects invalid scheduling %j', async (fields) => {
+    await expect(
+      service.save(2, null, payload(fields), actor),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+  it('rejects overlapping scheduled broadcasts', async () => {
+    repo.createQueryBuilder = jest.fn().mockReturnValue({
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getCount: jest.fn().mockResolvedValue(1),
+    });
+    await expect(
+      service.save(
+        2,
+        null,
+        payload({
+          status: 'published',
+          coverUrl: '/uploads/videos/12345678-1234-1234-1234-123456789abc.jpg',
+          isLive: true,
+          durationSec: 60,
+          startsAt: '2026-12-24T11:00:00Z',
+        }),
+        actor,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+  it('keeps schedule data when editing with a legacy payload', async () => {
+    repo.findOneBy.mockResolvedValue({
+      id: 1,
+      communityId: 2,
+      tvOrder: 0,
+      durationSec: 42,
+    });
+    const saved = await service.save(2, 1, payload(), actor);
+    expect(saved).toMatchObject({ tvOrder: 0, durationSec: 42 });
   });
   it('does not disclose unpublished fields in public results', async () => {
     repo.find.mockResolvedValue([
@@ -198,6 +310,69 @@ describe('Community videos', () => {
       service.save(2, null, payload({ matchId: 88 }), actor),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(repo.save).not.toHaveBeenCalled();
+  });
+  const game = {
+    id: 45,
+    tournamentId: 7,
+    round: 'Тур 4',
+    homeTeam: { name: 'ЧАЗ-Альгешево' },
+    awayTeam: { name: 'ЧЭТК' },
+  };
+  const title = '4 тур, ЧЭТК — ЧАЗ-Альгешево';
+  it('links one matching pair and round in the community on creation', async () => {
+    repo.find.mockResolvedValue([game, { ...game, id: 46, round: '1 тур' }]);
+    const saved = await service.save(2, null, payload({ title }), actor);
+    expect(saved).toMatchObject({ tournamentId: 7, matchId: 45 });
+    expect(repo.find.mock.calls[0][0].where).toEqual({
+      tournament: { season: { competition: { communityId: 2 } } },
+    });
+  });
+  it('limits automatic lookup to the selected tournament', async () => {
+    repo.existsBy = jest.fn().mockResolvedValue(true);
+    repo.find.mockResolvedValue([game]);
+    const saved = await service.save(
+      2,
+      null,
+      payload({
+        title: 'ЧАЗ-Альгешево - ЧЭТК · Обзор',
+        tournamentId: 7,
+      }),
+      actor,
+    );
+    expect(saved.matchId).toBe(45);
+    expect(repo.find.mock.calls[0][0].where.tournamentId).toBe(7);
+  });
+  it('does not guess between repeat meetings or match a substring', async () => {
+    repo.find.mockResolvedValue([game, { ...game, id: 46 }]);
+    expect(
+      (await service.save(2, null, payload({ title }), actor)).matchId,
+    ).toBeNull();
+    repo.find.mockResolvedValue([game]);
+    for (const other of [
+      'ЧАЗ-Альгешево — ЧЭТК-2',
+      'Тур 3. ЧЭТК — ЧАЗ-Альгешево',
+    ]) {
+      expect(
+        (await service.save(2, null, payload({ title: other }), actor)).matchId,
+      ).toBeNull();
+    }
+  });
+  it('respects manual linking and opting out', async () => {
+    repo.existsBy = jest.fn().mockResolvedValue(true);
+    repo.find.mockResolvedValue([game]);
+    const manual = payload({ title, tournamentId: 7, matchId: 77 });
+    expect((await service.save(2, null, manual, actor)).matchId).toBe(77);
+    const unlinked = payload({ title, autoMatch: false });
+    expect((await service.save(2, null, unlinked, actor)).matchId).toBeNull();
+    expect(repo.find).not.toHaveBeenCalled();
+  });
+  it('only serves published recordings for this match in an active community', async () => {
+    await service.forMatch(45);
+    expect(repo.find.mock.calls[0][0].where).toEqual({
+      matchId: 45,
+      status: 'published',
+      community: { isActive: true },
+    });
   });
   it('rejects masquerading SVG uploads', async () => {
     await expect(

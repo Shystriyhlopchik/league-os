@@ -1,8 +1,15 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
+import { EventMark } from './event-marks';
 
 export interface PublicVideo {
+    marks?: EventMark[];
+    category?: string;
+    durationSec?: number | null;
+    tvOrder?: number | null;
+    startsAt?: string | null;
+    isLive?: boolean;
     id: number;
     title: string;
     coverUrl: string | null;
@@ -18,6 +25,12 @@ export interface Video extends PublicVideo {
     sortOrder: number;
 }
 export interface VideoPayload {
+    autoMatch?: boolean;
+    category?: string;
+    durationSec?: number | null;
+    tvOrder?: number | null;
+    startsAt?: string | null;
+    isLive?: boolean;
     title: string;
     source: string;
     coverUrl: string | null;
@@ -46,6 +59,17 @@ export class VideoApi {
     featured() {
         return this.http.get<PublicVideo[]>(`${this.base}/videos`);
     }
+    forMatch(matchId: number) {
+        return this.http.get<PublicVideo[]>(`${this.base}/videos/match/${matchId}`);
+    }
+    channel(communityId?: number) {
+        return this.http.get<{ serverTime: number; items: PublicVideo[] }>(
+            this.base + '/videos/tv',
+            {
+                params: communityId ? { communityId } : {},
+            },
+        );
+    }
     list(communityId: number, page = 1) {
         return this.http.get<VideoPage>(this.admin(communityId), {
             params: { page, limit: 20 },
@@ -66,6 +90,12 @@ export class VideoApi {
     }
     archive(communityId: number, id: number) {
         return this.http.delete(`${this.admin(communityId)}/${id}`);
+    }
+    saveMarks(video: Video, marks: EventMark[]) {
+        return this.http.put<EventMark[]>(
+            `${this.admin(video.communityId)}/${video.id}/marks`,
+            { matchId: video.matchId, marks },
+        );
     }
     upload(communityId: number, file: File) {
         const body = new FormData();

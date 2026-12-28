@@ -1,0 +1,73 @@
+@if (videos().length) {
+    <section aria-label="Видео матча">
+        <div #viewer>
+            <header>
+                <div>
+                    <h2>Видео матча</h2>
+                    @if (cue(); as event) {
+                        <small class="moment" role="status">{{
+                            event.label
+                        }}</small>
+                    }
+                </div>
+                @if (current()) {
+                    <button type="button" class="close" (click)="close()">
+                        Закрыть видео ×
+                    </button>
+                } @else {
+                    <span>ДЛ <b>ТВ</b></span>
+                }
+            </header>
+            @if (current(); as active) {
+                @if (failed()) {
+                    <div class="error" role="status">
+                        Запись недоступна или показ завершён.
+                        <button type="button" (click)="play(active, cue())">
+                            Повторить
+                        </button>
+                    </div>
+                } @else {
+                    @for (id of [active.id]; track id) {
+                        <app-vk-broadcast
+                            [video]="active"
+                            [cue]="cue()"
+                            (unavailable)="failed.set(true)"
+                        />
+                    }
+                }
+            }
+        </div>
+        <div class="playlist">
+            @for (video of videos(); track video.id) {
+                @let playing = video.id === current()?.id;
+                <button
+                    class="recording"
+                    type="button"
+                    [attr.aria-current]="playing ? 'true' : null"
+                    [disabled]="playing"
+                    (click)="play(video)"
+                >
+                    <span class="cover">
+                        @if (video.coverUrl) {
+                            <img [src]="video.coverUrl" alt="" />
+                        }
+                        <span aria-hidden="true">{{
+                            playing ? "✓" : "▶"
+                        }}</span>
+                    </span>
+                    <span>
+                        <small>
+                            {{
+                                playing ? "Выбрано" : video.category || "Запись"
+                            }}
+                            @if (video.durationSec) {
+                                · {{ runtime(video.durationSec) }}
+                            }
+                        </small>
+                        <strong>{{ video.title }}</strong>
+                    </span>
+                </button>
+            }
+        </div>
+    </section>
+}

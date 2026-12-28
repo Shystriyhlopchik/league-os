@@ -356,6 +356,24 @@ nav span {
     align-items: center;
     padding: 16px 22px;
 }
+.has-clip {
+    position: relative;
+    &:hover, &:focus-within { background: #d7ff3f0b; }
+}
+.watch-event {
+    display: block;
+    padding: 3px 7px;
+    margin: 4px 0;
+    min-height: 0;
+    color: var(--lime);
+    font-variant-numeric: tabular-nums;
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+    }
+}
 .clock {
     text-align: center;
 }

@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, IsNull } from 'typeorm';
+import { DataSource, In, IsNull, MoreThanOrEqual } from 'typeorm';
 import { mkdir, writeFile, access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -16,8 +16,11 @@ import { CommunityEntity } from '../communities/entities/community.entity';
 import { TournamentEntity } from '../tournaments/entities/tournaments.entity';
 import { MatchEntity } from '../matches/entities/match.entity';
 import { VideoEntity } from './entities/video.entity';
-import { SaveVideoDto, VideosQuery } from './video.dto';
+import { SaveEventMarksDto, SaveVideoDto, VideosQuery } from './video.dto';
+import { VideoEventMarkEntity } from './entities/video-event-mark.entity';
+import { MatchEventEntity } from '../match-events/entities/match-event.entity';
 import { normalizeVkVideo } from './vk-video';
+import { matchByTitle } from './video-match';
 
 @Injectable()
 export class VideosService {
@@ -63,11 +66,60 @@ export class VideosService {
     );
   }
 
+  forMatch(matchId: number) {
+    return this.db.getRepository(VideoEntity).find({
+      relations: { marks: true },
+      select: {
+        marks: { eventId: true, second: true },
+        id: true,
+        title: true,
+        category: true,
+        coverUrl: true,
+        embedUrl: true,
+        durationSec: true,
+        matchId: true,
+        tournamentId: true,
+        publishedAt: true,
+      },
+      where: { matchId, status: 'published', community: { isActive: true } },
+      order: { sortOrder: 'ASC', publishedAt: 'DESC', id: 'DESC' },
+    });
+  }
+
+  async channel(query: VideosQuery) {
+    const community = await this.db.getRepository(CommunityEntity).findOneBy({
+      ...(query.communityId ? { id: query.communityId } : { isDefault: true }),
+      isActive: true,
+    });
+    const items = community
+      ? await this.db.getRepository(VideoEntity).find({
+          select: {
+            id: true,
+            title: true,
+            coverUrl: true,
+            embedUrl: true,
+            category: true,
+            publishedAt: true,
+            matchId: true,
+            tournamentId: true,
+            durationSec: true,
+            tvOrder: true,
+            startsAt: true,
+            isLive: true,
+          },
+          where: { communityId: community.id, status: 'published' },
+          order: { publishedAt: 'DESC', id: 'DESC' },
+        })
+      : [];
+    return { serverTime: Date.now(), items };
+  }
+
   async list(communityId: number, query: VideosQuery, actor: CommunityActor) {
     await this.communities.assertAccess(communityId, actor);
     const repo = this.db.getRepository(VideoEntity);
     const [items, total] = await repo.findAndCount({
       where: { communityId },
+      relations: { marks: true },
       order: { sortOrder: 'ASC', id: 'DESC' },
       skip: (query.page - 1) * query.limit,
       take: query.limit,
@@ -144,8 +196,51 @@ export class VideosService {
         ? await repo.findOneBy({ id, communityId })
         : repo.create({ communityId });
       if (!video) throw new NotFoundException('Видео не найдено');
-      const tournamentId = dto.tournamentId ?? null;
-      const matchId = dto.matchId ?? null;
+      const durationSec =
+        dto.durationSec === undefined
+          ? (video.durationSec ?? null)
+          : dto.durationSec;
+      const tvOrder =
+        dto.tvOrder === undefined ? (video.tvOrder ?? null) : dto.tvOrder;
+      const startsAt =
+        dto.startsAt === undefined
+          ? (video.startsAt ?? null)
+          : dto.startsAt
+            ? new Date(dto.startsAt)
+            : null;
+      const isLive = dto.isLive ?? video.isLive ?? false;
+      if ((tvOrder !== null || startsAt) && !durationSec)
+        throw new BadRequestException(
+          'Укажите длительность передачи в секундах',
+        );
+      if ((startsAt && tvOrder !== null) || (isLive && !startsAt))
+        throw new BadRequestException(
+          'Для трансляции выберите показ по времени, отдельно от цикла',
+        );
+      if (dto.status === 'published' && startsAt && durationSec) {
+        const conflict = await repo
+          .createQueryBuilder('v')
+          .where(
+            'v.community_id = :communityId AND v.status = :status AND v.id <> :id',
+            {
+              communityId,
+              status: 'published',
+              id: id ?? 0,
+            },
+          )
+          .andWhere(
+            "v.starts_at < :end AND v.starts_at + v.duration_sec * interval '1 second' > :start",
+            {
+              start: startsAt,
+              end: new Date(startsAt.getTime() + durationSec * 1000),
+            },
+          )
+          .getCount();
+        if (conflict)
+          throw new ConflictException('В это время уже назначена передача');
+      }
+      let tournamentId = dto.tournamentId ?? null;
+      let matchId = dto.matchId ?? null;
       if (
         tournamentId &&
         !(await manager.getRepository(TournamentEntity).existsBy({
@@ -162,6 +257,52 @@ export class VideosService {
             .existsBy({ id: matchId, tournamentId })))
       )
         throw new BadRequestException('Выберите матч указанного турнира');
+      if (
+        !matchId &&
+        (dto.autoMatch ?? id === null) &&
+        /[-–—−‑]/.test(dto.title)
+      ) {
+        const fixtures = await manager.getRepository(MatchEntity).find({
+          where: {
+            tournament: { season: { competition: { communityId } } },
+            ...(tournamentId ? { tournamentId } : {}),
+          },
+          relations: { homeTeam: true, awayTeam: true },
+          select: {
+            id: true,
+            tournamentId: true,
+            round: true,
+            roundNumber: true,
+            homeTeam: { name: true },
+            awayTeam: { name: true },
+          },
+        });
+        const game = matchByTitle(dto.title, fixtures);
+        if (game) {
+          matchId = game.id;
+          tournamentId = game.tournamentId;
+        }
+      }
+      if (id && video.matchId) {
+        const marks = manager.getRepository(VideoEventMarkEntity);
+        const replacing =
+          video.matchId !== matchId || video.embedUrl !== embedUrl || isLive;
+        if (replacing && (await marks.existsBy({ videoId: id })))
+          throw new ConflictException(
+            'Перед заменой записи, сменой матча или переходом в прямой эфир удалите отметки событий.',
+          );
+        if (
+          durationSec &&
+          durationSec !== video.durationSec &&
+          (await marks.existsBy({
+            videoId: id,
+            second: MoreThanOrEqual(durationSec),
+          }))
+        )
+          throw new ConflictException(
+            'Есть отметки за пределами новой длительности записи.',
+          );
+      }
       if (dto.status === 'published' && dto.showOnHome) {
         const count = await repo.countBy({
           communityId,
@@ -178,6 +319,11 @@ export class VideosService {
       const publishedAt =
         dto.status === 'published' ? (video.publishedAt ?? new Date()) : null;
       Object.assign(video, {
+        category: dto.category?.trim() ?? video.category ?? 'Запись',
+        durationSec,
+        tvOrder,
+        startsAt,
+        isLive,
         title: dto.title.trim(),
         embedUrl,
         coverUrl,
@@ -189,6 +335,63 @@ export class VideosService {
         matchId,
       });
       return repo.save(video);
+    });
+  }
+
+  async saveMarks(
+    communityId: number,
+    videoId: number,
+    dto: SaveEventMarksDto,
+    actor: CommunityActor,
+  ) {
+    await this.communities.assertAccess(communityId, actor);
+    return this.db.transaction(async (manager) => {
+      // Use the same lock as editing, archiving or relinking a recording.
+      await manager.getRepository(CommunityEntity).findOneOrFail({
+        where: { id: communityId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      await this.communities.assertAccess(communityId, actor, false, manager);
+      const video = await manager.getRepository(VideoEntity).findOneBy({
+        id: videoId,
+        communityId,
+      });
+      if (!video) throw new NotFoundException('Видео не найдено');
+      if (!video.matchId || video.matchId !== dto.matchId || video.isLive)
+        throw new ConflictException(
+          'Проверьте привязку записи к матчу и обновите список видео.',
+        );
+      const ids = dto.marks.map((mark) => mark.eventId);
+      const duration = video.durationSec ?? 86400;
+      if (
+        dto.marks.some(
+          (m) =>
+            !Number.isInteger(m.second) || m.second < 0 || m.second >= duration,
+        )
+      )
+        throw new BadRequestException('Отметка за пределами записи.');
+      if (ids.length) {
+        const count = await manager.getRepository(MatchEventEntity).countBy({
+          matchId: video.matchId,
+          id: In(ids),
+          isCancelled: false,
+        });
+        if (count !== ids.length)
+          throw new BadRequestException(
+            'Проверьте события. Одно из них повторяется, отменено или относится к другому матчу.',
+          );
+      }
+      const repo = manager.getRepository(VideoEventMarkEntity);
+      await repo.delete({ videoId });
+      if (ids.length)
+        await repo.insert(
+          dto.marks.map(({ eventId, second }) => ({
+            videoId,
+            eventId,
+            second,
+          })),
+        );
+      return dto.marks;
     });
   }
 

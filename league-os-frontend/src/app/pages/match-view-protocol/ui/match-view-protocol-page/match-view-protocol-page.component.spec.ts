@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import {
     ActivatedRoute,
@@ -118,6 +120,7 @@ describe('MatchViewProtocolPageComponent', () => {
         TestBed.configureTestingModule({
             imports: [MatchViewProtocolPageComponent],
             providers: [
+                provideHttpClient(), provideHttpClientTesting(),
                 provideRouter([]),
                 {
                     provide: ActivatedRoute,

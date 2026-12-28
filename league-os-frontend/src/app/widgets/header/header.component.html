@@ -86,6 +86,7 @@
             >
                 Новости
             </a>
+            <a class="header__nav-link" routerLink="/tv" routerLinkActive="header__nav-link--active" ariaCurrentWhenActive="page" (click)="closeMenu()">ДЛ ТВ</a>
             <ng-container
                 [ngTemplateOutlet]="aboutMenu"
                 [ngTemplateOutletContext]="{ id: 'desktop' }"
@@ -105,33 +106,12 @@
                         alt=""
                     />
                 </a>
-                <!--                <a-->
-                <!--                    class="header__social-link"-->
-                <!--                    href="https://t.me/ArmanLiga"-->
-                <!--                    aria-label="Telegram"-->
-                <!--                >-->
-                <!--                    <img-->
-                <!--                        class="header__social-icon"-->
-                <!--                        src="images/telegram.png"-->
-                <!--                        alt=""-->
-                <!--                    />-->
-                <!--                </a>-->
-                <!--                <a-->
-                <!--                    class="header__social-link"-->
-                <!--                    href="https://max.ru/join/2pBzTFTbrv1mc6L4flPIxiKCrurt3P3SUVxCU7BeIfc"-->
-                <!--                    aria-label="Instagram"-->
-                <!--                >-->
-                <!--                    <img-->
-                <!--                        class="header__social-icon header__social-icon&#45;&#45;sm"-->
-                <!--                        src="images/Max_logo_black.svg"-->
-                <!--                        alt=""-->
-                <!--                    />-->
-                <!--                </a>-->
             </div>
 
             <a
                 class="header__action header__action--authorization"
                 [routerLink]="'/login'"
+                (click)="closeMenu()"
                 aria-label="Личный кабинет"
             >
                 <img
@@ -243,6 +223,7 @@
             >
                 Новости
             </a>
+            <a class="header__nav-link" routerLink="/tv" routerLinkActive="header__nav-link--active" ariaCurrentWhenActive="page" (click)="closeMenu()">ДЛ ТВ</a>
             <ng-container
                 [ngTemplateOutlet]="aboutMenu"
                 [ngTemplateOutletContext]="{ id: 'mobile' }"

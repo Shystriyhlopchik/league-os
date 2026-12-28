@@ -18,12 +18,24 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { CommunityActor } from '../communities/communities.service';
-import { SaveVideoDto, VideoOptionsQuery, VideosQuery } from './video.dto';
+import {
+  SaveEventMarksDto,
+  SaveVideoDto,
+  VideoOptionsQuery,
+  VideosQuery,
+} from './video.dto';
 import { VideosService } from './videos.service';
 
 @Controller('videos')
 export class VideosController {
   constructor(private readonly service: VideosService) {}
+  @Get('match/:matchId')
+  forMatch(@Param('matchId', ParseIntPipe) matchId: number) {
+    return this.service.forMatch(matchId);
+  }
+  @Get('tv') channel(@Query() query: VideosQuery) {
+    return this.service.channel(query);
+  }
   @Get() publicList(@Query() query: VideosQuery) {
     return this.service.publicVideos(query);
   }
@@ -61,6 +73,15 @@ export class VideosAdminController {
     @Req() req: { user: CommunityActor },
   ) {
     return this.service.save(communityId, id, dto, req.user);
+  }
+  @Put(':id/marks')
+  saveMarks(
+    @Param('communityId', ParseIntPipe) communityId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SaveEventMarksDto,
+    @Req() req: { user: CommunityActor },
+  ) {
+    return this.service.saveMarks(communityId, id, dto, req.user);
   }
   @Delete(':id') @HttpCode(204) archive(
     @Param('communityId', ParseIntPipe) communityId: number,
