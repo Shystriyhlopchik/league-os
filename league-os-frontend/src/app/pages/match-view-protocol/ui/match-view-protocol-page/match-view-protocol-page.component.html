@@ -101,6 +101,8 @@
             </div>
         </section>
 
+        <app-match-player #recordings [matchId]="match.id" />
+
         @if (!mobile()) {
             <section class="panel timeline" aria-label="Ход матча">
                 <div class="timeline-heading">
@@ -137,6 +139,7 @@
                         </div>
                         @for (point of layout().markers; track point.id) {
                             @let first = point.events[0];
+                            @let hasClip = point.events.length === 1 && recordings.moments().has(first.id);
                             <button
                                 class="marker"
                                 [class.away]="point.away"
@@ -152,7 +155,7 @@
                                     ' · ' +
                                     (first.team?.name || 'Матч') +
                                     ' · ' +
-                                    title(first.type) +
+                                    title(first.type) + (hasClip ? ' · Смотреть повтор' : '') +
                                     (point.events.length > 1
                                         ? ' · Всего событий ' +
                                           point.events.length
@@ -165,7 +168,7 @@
                                     ' ' +
                                     (first.player?.lastName || '')
                                 "
-                                (click)="selectMoment(point)"
+                                (click)="selectMoment(point); hasClip && recordings.playEvent(first.id, point.time + ' · ' + title(first.type))"
                             >
                                 <ng-container
                                     *ngTemplateOutlet="
@@ -176,6 +179,8 @@
                                 <b>{{ point.time }}</b>
                                 @if (point.events.length > 1) {
                                     <em>{{ point.events.length }}</em>
+                                } @else if (hasClip) {
+                                    <em aria-hidden="true">▶</em>
                                 }
                             </button>
                         }
@@ -225,7 +230,9 @@
                     event of selected()?.events ?? store.events();
                     track event.id
                 ) {
+                    @let clip = recordings.moments().get(event.id);
                     <article
+                        [class.has-clip]="!!clip"
                         [class.away]="event.team?.id === match.awayTeam.id"
                         [class.neutral]="!event.team"
                     >
@@ -243,6 +250,15 @@
                         />
                         <div class="event-info">
                             <h3>{{ title(event.type) }}</h3>
+                            @if (clip) {
+                                <button
+                                    type="button"
+                                    class="watch-event"
+                                    [attr.aria-label]="'Смотреть повтор · ' + time(event) + ' · ' + title(event.type) + ' · ' + (event.player?.lastName || event.team?.name || '') + ' · ' + recordings.runtime(clip.second)"
+                                    [title]="clip.video.title + ' · Показать за 5 секунд до события'"
+                                    (click)="stop(); recordings.playEvent(event.id, time(event) + ' · ' + title(event.type))"
+                                >▶ {{ recordings.runtime(clip.second) }}</button>
+                            }
                             @if (event.team) {
                                 <span>{{ event.team.name }}</span>
                             }

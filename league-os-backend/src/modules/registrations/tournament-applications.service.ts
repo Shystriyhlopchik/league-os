@@ -852,18 +852,19 @@ export class TournamentApplicationsService {
   async matchRoster(
     tournamentId: number,
     teamId: number,
+    manager = this.dataSource.manager,
   ): Promise<TeamPlayerEntity[] | null> {
-    const tournament = await this.dataSource.manager.findOneByOrFail(
+    const tournament = await manager.findOneByOrFail(
       TournamentEntity,
       { id: tournamentId },
     );
     if (!tournament.registrationRequired) return null; // Explicit legacy mode, never fall back for new tournaments.
-    const participation = await this.dataSource.manager.findOneBy(
+    const participation = await manager.findOneBy(
       TournamentTeamEntity,
       { tournamentId, teamId, status: TournamentTeamStatus.ACTIVE },
     );
     if (!participation) return [];
-    const roster = await this.dataSource.manager.find(
+    const roster = await manager.find(
       TournamentRosterPlayerEntity,
       {
         where: {

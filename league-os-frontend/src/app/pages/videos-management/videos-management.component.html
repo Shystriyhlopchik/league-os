@@ -5,7 +5,9 @@
             <p>Медиатека сообщества</p>
             <h1>Видео лиги<span>.</span></h1>
         </div>
-        <a routerLink="/" fragment="videos">Посмотреть на сайте ↗</a>
+        <a routerLink="/tv" [queryParams]="{ communityId: communityId() }"
+            >Дворовая лига ТВ ↗</a
+        >
     </header>
     <p class="intro">
         Добавьте ролик из ВК, загрузите обложку и опубликуйте. На главной — до
@@ -40,6 +42,43 @@
             >
                 + Добавить видео
             </button>
+        </div>
+        <div class="schedule">
+            <button
+                type="button"
+                class="secondary"
+                [attr.aria-expanded]="!!previewSlots()"
+                (click)="toggleSchedule()"
+            >
+                {{
+                    previewSlots()
+                        ? "Свернуть программу"
+                        : "Показать программу ТВ"
+                }}
+                · МСК
+            </button>
+            @if (previewSlots(); as slots) {
+                @for (slot of slots; track slot.start) {
+                    <div>
+                        <time>{{
+                            slot.start | date: "dd.MM HH:mm:ss" : "+0300"
+                        }}</time>
+                        <span>{{ slot.video.title }}</span
+                        ><small>{{
+                            slot.video.isLive
+                                ? "Прямая трансляция"
+                                : slot.video.startsAt
+                                  ? "По времени"
+                                  : "Цикл № " + slot.video.tvOrder
+                        }}</small>
+                    </div>
+                } @empty {
+                    <p>
+                        Пока нет передач. Назначьте опубликованному видео номер
+                        в цикле или время показа.
+                    </p>
+                }
+            }
         </div>
     }
     @if (loading()) {
@@ -134,7 +173,7 @@
                                         formControlName="matchId"
                                     >
                                         <option [ngValue]="null">
-                                            Без привязки
+                                            {{ form.controls.autoMatch.value ? "Подобрать по названию" : "Без привязки" }}
                                         </option>
                                         @for (
                                             match of options().matches;
@@ -149,6 +188,22 @@
                             </div>
                             @if (optionsLoading()) {
                                 <small role="status">Загружаем матчи…</small>
+                            }
+                            @if (!form.controls.matchId.value) {
+                                <label class="check">
+                                    <input type="checkbox" formControlName="autoMatch" />
+                                    Подобрать матч по названию при сохранении
+                                </label>
+                                @if (form.controls.autoMatch.value) {
+                                    <p class="help">
+                                        Например, «4 тур, Дизель — Арман». Поиск
+                                        идёт в выбранном турнире или во всём
+                                        сообществе. Если совпадений несколько,
+                                        выберите матч вручную.
+                                    </p>
+                                }
+                            } @else {
+                                <p class="help">После публикации запись появится под счётом выбранного матча.</p>
                             }
                             <div class="field-row">
                                 <label
@@ -177,6 +232,88 @@
                                     раньше.</small
                                 >
                             }
+                            <h3>Программа эфира</h3>
+                            <p class="help">
+                                Все опубликованные видео сразу попадают в
+                                видеотеку. Для эфира укажите номер в цикле или
+                                дату и время по Москве. Разовый показ прерывает
+                                цикл. Публикация на главной на эфир не влияет.
+                            </p>
+                            @if (
+                                editingId() &&
+                                !form.controls.source.dirty &&
+                                !form.controls.isLive.value
+                            ) {
+                                <button
+                                    type="button"
+                                    class="secondary"
+                                    (click)="checkDuration()"
+                                >
+                                    {{
+                                        checking()
+                                            ? "Закрыть плеер"
+                                            : "Узнать длительность в ВК"
+                                    }}
+                                </button>
+                                @if (checking(); as saved) {
+                                    <app-vk-broadcast
+                                        [video]="saved"
+                                        (duration)="measured.set($event)"
+                                    />
+                                    @if (measured(); as seconds) {
+                                        <button
+                                            type="button"
+                                            class="secondary"
+                                            (click)="applyDuration(seconds)"
+                                        >
+                                            Подставить {{ seconds }} сек.
+                                        </button>
+                                    }
+                                }
+                            }
+                            <div class="field-row">
+                                <label
+                                    >Рубрика<input
+                                        type="text"
+                                        maxlength="32"
+                                        list="video-categories"
+                                        formControlName="category"
+                                /></label>
+                                <datalist id="video-categories">
+                                    <option value="Матч"></option>
+                                    <option value="Обзор"></option>
+                                    <option value="Интервью"></option>
+                                    <option value="Лучшие моменты"></option>
+                                </datalist>
+                                <label
+                                    >Длительность, сек.<input
+                                        type="number"
+                                        formControlName="durationSec"
+                                        min="1"
+                                        max="86400"
+                                /></label>
+                            </div>
+                            <div class="field-row">
+                                <label
+                                    >Порядок в цикле<input
+                                        type="number"
+                                        min="0"
+                                        max="9999"
+                                        formControlName="tvOrder"
+                                /></label>
+                                <label
+                                    >Начало показа, МСК<input
+                                        type="datetime-local"
+                                        step="1"
+                                        formControlName="startsAt"
+                                /></label>
+                            </div>
+                            <label class="check"
+                                ><input
+                                    type="checkbox"
+                                    formControlName="isLive"
+                                />Прямая трансляция ВК</label
+                            >
                             <label class="check"
                                 ><input
                                     type="checkbox"
@@ -185,10 +322,11 @@
                                 Показывать на главной после публикации</label
                             >
                             <p class="help">
-                                Снятие галочки убирает карточку с главной.
-                                «Черновик» снимает видео с публикации. Чтобы
-                                заменить одно из восьми, сначала снимите старое
-                                с главной.
+                                @if (page().homeCount >= 8 && !editingId()) {
+                                    На главной уже восемь роликов.
+                                }
+                                Для показа в протоколе галочка не нужна.
+                                Черновики видны только в кабинете.
                             </p>
                         </div>
                         <div class="cover">
@@ -284,6 +422,28 @@
                             }}</span
                         >
                         <h3>{{ video.title }}</h3>
+                        @if (video.matchId) {
+                            <a class="protocol" [routerLink]="['/matches', video.matchId, 'protocol']">
+                                Протокол матча №{{ video.matchId }} ↗
+                            </a>
+                        }
+                        <p>
+                            {{ video.category || "Запись" }}
+                            @if (video.tvOrder != null) {
+                                · Цикл № {{ video.tvOrder }}
+                            }
+                            @if (video.startsAt) {
+                                · {{ video.isLive ? "Прямой эфир" : "Показ" }}
+                                {{
+                                    video.startsAt
+                                        | date: "dd.MM.yyyy HH:mm:ss" : "+0300"
+                                }}
+                                МСК
+                            }
+                            @if (video.durationSec) {
+                                · {{ video.durationSec }} сек.
+                            }
+                        </p>
                         <p>
                             Порядок: {{ video.sortOrder }}
                             @if (video.publishedAt) {
@@ -292,6 +452,16 @@
                         </p>
                     </div>
                     <div class="library__actions">
+                        @if (video.matchId && !video.isLive) {
+                            <button
+                                type="button"
+                                (click)="editMarks(video)"
+                                [disabled]="saving()"
+                                [attr.aria-label]="'Отметки событий: ' + video.title"
+                            >
+                                Отметки · {{ video.marks?.length || 0 }}
+                            </button>
+                        }
                         <button
                             type="button"
                             (click)="preview(video)"

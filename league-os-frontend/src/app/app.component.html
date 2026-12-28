@@ -6,4 +6,7 @@
 @defer (on immediate) {
     <app-footer />
 }
+@if (tv.visible()) {
+    <app-mini-tv />
+}
 <app-notification-host />

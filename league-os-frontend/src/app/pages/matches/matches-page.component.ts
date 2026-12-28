@@ -13,6 +13,7 @@ import { EMPTY, Subscription } from 'rxjs';
 import { catchError, finalize, switchMap, tap } from 'rxjs/operators';
 
 import { MatchApi } from '../../entities/match/api/match.api';
+import { MatchVideosComponent, MatchVideoIndex } from '../../entities/video/match-videos.component';
 import { MatchCardVm } from '../../entities/match/model/match-card.vm';
 import { mapMatchToCardVm } from '../../entities/match/model/match.mapper';
 import { MatchScheduleRowComponent } from '../../entities/match/ui/match-schedule-row/match-schedule-row.component';
@@ -28,7 +29,8 @@ interface MatchDateGroup {
 
 @Component({
     selector: 'app-matches-page',
-    imports: [DatePipe, MatchScheduleRowComponent, SelectComponent],
+    imports: [DatePipe, MatchScheduleRowComponent, SelectComponent, MatchVideosComponent],
+    providers: [MatchVideoIndex],
     templateUrl: './matches-page.component.html',
     styleUrl: './matches-page.component.scss',
 })

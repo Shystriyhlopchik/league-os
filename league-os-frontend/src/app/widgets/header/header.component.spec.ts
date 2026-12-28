@@ -11,6 +11,7 @@ describe('Brand header navigation', () => {
             providers: [
                 provideHttpClient(),
                 provideRouter([
+                    { path: 'login', children: [] },
                     { path: 'matches', children: [] },
                     { path: 'regulations', children: [] },
                     { path: 'about/philosophy', children: [] },
@@ -35,6 +36,7 @@ describe('Brand header navigation', () => {
             '/ranking',
             '/champion',
             '/news',
+            '/tv',
             '/regulations',
             '/about/philosophy',
             '/about/history',
@@ -104,6 +106,16 @@ describe('Brand header navigation', () => {
             new FocusEvent('focusout', { relatedTarget: document.body }),
         );
         expect(fixture.componentInstance.isAboutOpen()).toBeFalse();
+    });
+    it('reveals the login page when the account link is used with the mobile menu open', async () => {
+        fixture.componentInstance.toggleMenu();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('#header-menu')).not.toBeNull();
+        fixture.nativeElement.querySelector('.header__action--authorization').click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(TestBed.inject(Router).url).toBe('/login');
+        expect(fixture.nativeElement.querySelector('#header-menu')).toBeNull();
     });
     it('supports mobile submenu navigation and closes both levels after selection', async () => {
         fixture.componentInstance.toggleMenu();

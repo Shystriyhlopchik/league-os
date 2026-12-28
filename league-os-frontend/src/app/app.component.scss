@@ -8,3 +8,6 @@ main {
     min-width: 0;
     background: var(--brand-asphalt);
 }
+app-header:has(#header-menu) ~ app-mini-tv {
+    z-index: 950;
+}

@@ -1,0 +1,125 @@
+<header>
+    <div>
+        <h2 id="marks-heading">Отметки событий</h2>
+        <p>{{ video.title }}</p>
+    </div>
+    <button
+        type="button"
+        aria-label="Закрыть отметки"
+        [disabled]="saving()"
+        (click)="close()"
+    >
+        ✕
+    </button>
+</header>
+<div class="content">
+    <section>
+        <app-vk-broadcast [video]="video" (duration)="measured.set($event)" />
+        <p>
+            Остановите видео на событии и нажмите «Из плеера» или введите время
+            в секундах, ММ:СС или ЧЧ:ММ:СС. Повтор начнётся на 5 секунд раньше.
+        </p>
+    </section>
+    <div class="events">
+        @if (protocol(); as data) {
+            <h3>
+                {{ data.match.homeTeam.name }} — {{ data.match.awayTeam.name }}
+            </h3>
+            @if (expired()) {
+                <p role="alert">
+                    При сохранении будут удалены отметки событий, которых уже
+                    нет в протоколе ({{ expired() }}).
+                </p>
+            }
+            @for (row of rows(); track row.event.id) {
+                @let event = row.event;
+                <article>
+                    <label [for]="'mark-' + event.id">
+                        <b>{{ eventTime(event) }}</b>
+                        {{ eventTitle(event.type) }}
+                        @if (event.player) {
+                            · {{ event.player.lastName }}
+                            {{ event.player.firstName }}
+                        }
+                        @if (event.team) {
+                            <small>{{ event.team.name }}</small>
+                        }
+                    </label>
+                    <div class="controls">
+                        <input
+                            #field
+                            type="text"
+                            [id]="'mark-' + event.id"
+                            placeholder="ММ:СС"
+                            autocomplete="off"
+                            [disabled]="saving()"
+                            [value]="row.value"
+                            [attr.aria-invalid]="row.invalid"
+                            (input)="change(event.id, field.value)"
+                        />
+                        <button
+                            type="button"
+                            [disabled]="saving() || !player()?.ready()"
+                            (click)="capture(event.id)"
+                        >
+                            Из плеера
+                        </button>
+                        <button
+                            type="button"
+                            title="Проверить повтор"
+                            aria-label="Проверить повтор"
+                            [disabled]="
+                                row.invalid ||
+                                row.second === null ||
+                                !player()?.ready()
+                            "
+                            (click)="preview(row.second)"
+                        >
+                            ▶
+                        </button>
+                        <button
+                            type="button"
+                            title="Убрать отметку"
+                            aria-label="Убрать отметку"
+                            [disabled]="saving() || !row.value"
+                            (click)="change(event.id, '')"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                    @if (row.invalid) {
+                        <small role="alert"
+                            >Укажите время от 0:00 до
+                            {{ runtime(limit() - 1) }}</small
+                        >
+                    }
+                </article>
+            } @empty {
+                <p>В этом протоколе пока нет событий.</p>
+            }
+        } @else {
+            <p>
+                {{
+                    protocol() === null
+                        ? "Не удалось загрузить протокол. Откройте отметки ещё раз."
+                        : "Загружаем протокол…"
+                }}
+            </p>
+        }
+    </div>
+</div>
+<footer>
+    @if (error()) {
+        <p role="alert">{{ error() }}</p>
+    } @else {
+        <span>Отмечено {{ marks().length }} из {{ rows().length }}</span>
+    }
+    <button
+        class="save"
+        type="button"
+        [disabled]="!dirty() || invalid() || saving()"
+        (click)="save()"
+    >
+        {{ saving() ? "Сохраняем…" : "Сохранить отметки" }}
+    </button>
+</footer>

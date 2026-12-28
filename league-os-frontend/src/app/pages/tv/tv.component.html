@@ -1,0 +1,208 @@
+<div class="tv">
+    <header>
+        <h1>Дворовая лига <b>ТВ</b></h1>
+        <nav aria-label="Разделы ТВ">
+            <a
+                routerLink="/tv"
+                [queryParams]="{ communityId: community() }"
+                [class.active]="!library()"
+                >Эфир</a
+            >
+            <a
+                routerLink="/tv"
+                [queryParams]="{ view: 'library', communityId: community() }"
+                [class.active]="library()"
+                >Видеотека</a
+            >
+        </nav>
+    </header>
+    @if (channel.failed()) {
+        <p role="alert">
+            Не удалось обновить программу.
+            <button (click)="channel.refresh.next()">Повторить</button>
+        </p>
+    }
+    @if (channel.loading()) {
+        <p>Загружаем программу…</p>
+    } @else if (!channel.items().length) {
+        <p>Пока нет опубликованных видео.</p>
+    } @else {
+        @if (!library()) {
+            <div class="split">
+                <section>
+                    @if (video(); as v) {
+                        @if (stopped() === key()) {
+                            <div class="empty" role="status">
+                                <h2>{{ v.title }}</h2>
+                                <p>
+                                    Показ завершён или запись недоступна.
+                                </p>
+                                <button (click)="stopped.set('')">
+                                    Повторить
+                                </button>
+                            </div>
+                        } @else if (selected()) {
+                            @for (id of [key()]; track id) {
+                                <app-vk-broadcast
+                                    [video]="v"
+                                    (unavailable)="stopped.set(id)"
+                                />
+                            }
+                            <h2>{{ v.title }}</h2>
+                        } @else {
+                            <div class="poster">
+                                <img [src]="v.coverUrl" alt="" />
+                                <div>
+                                    <b>{{
+                                        v.isLive
+                                            ? "● Прямой эфир"
+                                            : "● В эфире · Повтор"
+                                    }}</b>
+                                    <h2>{{ v.title }}</h2>
+                                    <button class="active" (click)="play()">
+                                        {{
+                                            tv.visible()
+                                                ? "Развернуть эфир"
+                                                : "▶　Смотреть эфир"
+                                        }}
+                                    </button>
+                                </div>
+                                <i [style.width.%]="progress()"></i>
+                            </div>
+                        }
+                        <div class="actions">
+                            @if (selected() && channel.current()) {
+                                <button (click)="play()">
+                                    Вернуться в эфир
+                                </button>
+                            }
+                            @if (!selected() && !v.isLive) {
+                                <button (click)="play(v)">↺ С начала</button>
+                            }
+                            @if (v.matchId) {
+                                <a
+                                    [routerLink]="[
+                                        '/matches',
+                                        v.matchId,
+                                        'protocol',
+                                    ]"
+                                    >Протокол матча ↗</a
+                                >
+                            }
+                            <button (click)="share()">Поделиться</button>
+                            @if (vk()) {
+                                <a
+                                    [href]="vk()"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    >Открыть в ВК ↗</a
+                                >
+                            }
+                        </div>
+                        <small aria-live="polite">{{ copied() }}</small>
+                    } @else {
+                        <div class="empty">
+                            <h2>
+                                {{
+                                    selected()
+                                        ? "Запись недоступна"
+                                        : "Сейчас перерыв"
+                                }}
+                            </h2>
+                            <p>Выберите матч или выпуск из видеотеки.</p>
+                            <a
+                                class="active"
+                                routerLink="/tv"
+                                [queryParams]="{
+                                    view: 'library',
+                                    communityId: community(),
+                                }"
+                                >Видеотека →</a
+                            >
+                        </div>
+                    }
+                </section>
+                <aside>
+                    <h2>Программа <small>МСК</small></h2>
+                    @for (slot of channel.slots(); track slot.start) {
+                        <div
+                            class="slot"
+                            [class.current]="slot.start <= channel.now()"
+                        >
+                            <time
+                                >{{ clock(slot.start) }}
+                                @if (date(slot.start) !== date(channel.now())) {
+                                    <small>{{ date(slot.start) }}</small>
+                                }
+                            </time>
+                            @if (slot.video.isLive) {
+                                <span
+                                    >{{ slot.video.title }} · Прямой эфир</span
+                                >
+                            } @else {
+                                <button (click)="play(slot.video)">
+                                    {{ slot.video.title }}
+                                </button>
+                            }
+                            @if (slot.start <= channel.now()) {
+                                <b aria-label="Сейчас">●</b>
+                            }
+                        </div>
+                    } @empty {
+                        <p>Программа пока не опубликована.</p>
+                    }
+                </aside>
+            </div>
+            <h2>Последние видео</h2>
+        } @else {
+            <div class="filters">
+                <select
+                    aria-label="Рубрика"
+                    [value]="category()"
+                    (change)="category.set($any($event.target).value)"
+                >
+                    <option value="">Все рубрики</option>
+                    @for (item of categories(); track item) {
+                        <option [value]="item">{{ item }}</option>
+                    }
+                </select>
+                <input
+                    type="search"
+                    aria-label="Поиск по названию"
+                    placeholder="Поиск по названию"
+                    [value]="search()"
+                    (input)="search.set($any($event.target).value)"
+                />
+                @if (match()) {
+                    <a
+                        routerLink="/tv"
+                        [queryParams]="{
+                            view: 'library',
+                            communityId: community(),
+                        }"
+                        >Сбросить фильтр матча ×</a
+                    >
+                }
+            </div>
+        }
+        <div class="cards">
+            @for (
+                item of library() ? filtered() : channel.items().slice(0, 3);
+                track item.id
+            ) {
+                <button class="card" (click)="play(item)">
+                    <div>
+                        <img loading="lazy" [src]="item.coverUrl" alt="" />
+                        <span>▶　{{ item.category || "Запись" }}</span>
+                        @if (item.durationSec) {
+                            <span>{{ runtime(item.durationSec) }}</span>
+                        }
+                    </div>
+                    <h3>{{ item.title }}</h3>
+                </button>
+            } @empty {
+                <p>Нет видео по этому запросу.</p>
+            }
+        </div>
+    }
+</div>
